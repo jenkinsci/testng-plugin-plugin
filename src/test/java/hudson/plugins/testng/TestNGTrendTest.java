@@ -14,6 +14,8 @@ import hudson.model.BuildListener;
 import hudson.model.FreeStyleBuild;
 import hudson.model.FreeStyleProject;
 import hudson.model.User;
+import hudson.tasks.junit.TestResult;
+import hudson.tasks.junit.TestResultAction;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.metrics.model.TrendChartProvider;
 import java.io.IOException;
@@ -51,6 +53,12 @@ class TestNGTrendTest {
         User.getById("bob", true)
                 .addProperty(new UserExperimentalFlagsProperty(
                         Map.of("new-job-page.flag", "false", "new-build-page.flag", "false")));
+        User.getById("carol", true)
+                .addProperty(new UserExperimentalFlagsProperty(
+                        Map.of("new-job-page.flag", "true", "new-build-page.flag", "false")));
+        User.getById("dave", true)
+                .addProperty(new UserExperimentalFlagsProperty(
+                        Map.of("new-job-page.flag", "false", "new-build-page.flag", "true")));
         project = r.createFreeStyleProject("p");
         Publisher publisher = new Publisher();
         publisher.setReportFilenamePattern("some.xml");
@@ -76,6 +84,31 @@ class TestNGTrendTest {
     void classicJobAndBuildPagesShowTrendOnJobPage() throws Exception {
         buildTwice();
         assertThat(jobPage("bob"), containsString(GRAPH));
+    }
+
+    @Test
+    void newJobPageOnlyShowsTrendOnJobPage() throws Exception {
+        buildTwice();
+        assertThat(jobPage("carol"), containsString(GRAPH));
+    }
+
+    @Test
+    void newBuildPageOnlyShowsTrendOnJobPage() throws Exception {
+        buildTwice();
+        assertThat(jobPage("dave"), containsString(GRAPH));
+    }
+
+    @Test
+    void trendsTabWithJUnitResultsFirstLeavesTrendOnJobPage() throws Exception {
+        project.getBuildersList().add(new TestBuilder() {
+            @Override
+            public boolean perform(AbstractBuild<?, ?> build, Launcher launcher, BuildListener listener) {
+                build.addAction(new TestResultAction(build, new TestResult(), listener));
+                return true;
+            }
+        });
+        buildTwice();
+        assertThat(jobPage("alice"), containsString(GRAPH));
     }
 
     @Test
