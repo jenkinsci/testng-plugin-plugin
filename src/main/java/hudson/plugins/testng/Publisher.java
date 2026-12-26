@@ -444,7 +444,7 @@ public class Publisher extends Recorder implements SimpleBuildStep {
     public static final class DescriptorImpl extends BuildStepDescriptor<hudson.tasks.Publisher> {
 
         /** Do not instantiate DescriptorImpl. */
-        private DescriptorImpl() {
+        public DescriptorImpl() {
             super(Publisher.class);
         }
 

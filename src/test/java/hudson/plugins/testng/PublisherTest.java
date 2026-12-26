@@ -180,6 +180,12 @@ public class PublisherTest {
         assertTrue(p.getEscapeTestDescp());
     }
 
+    @Issue("JENKINS-70892")
+    @Test
+    void testDescriptorGuiceInjectable() {
+        assertNotNull(r.jenkins.getInjector().getInstance(Publisher.DescriptorImpl.class));
+    }
+
     /* Used by other tests to modify allowUnescapedHTML flag */
     public static void setAllowUnescapedHTML(boolean value) {
         Publisher.setAllowUnescapedHTML(value);
