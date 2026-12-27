@@ -39,11 +39,10 @@
       </f:section>
 
       <f:entry field="thresholdMode" title="${%Choose your threshold mode:}">
-			<f:radio value="1" checked="${instance.thresholdMode==1}"/>
-			<label class="attach-previous">Number of tests</label>
-			<br/>
-			<f:radio value="2" checked="${instance.thresholdMode==2 or h.defaultToTrue(instance.thresholdMode)}"/>
-			<label class="attach-previous">Percentage of tests</label>
-	  </f:entry>
+          <f:radio name="_.thresholdMode" value="1" title="Number of tests"
+                   checked="${instance.thresholdMode == 1}"/>
+          <f:radio name="_.thresholdMode" value="2" title="Percentage of tests"
+                   checked="${instance.thresholdMode == null or instance.thresholdMode == 2}"/>
+      </f:entry>
    </f:advanced>
 </j:jelly>
