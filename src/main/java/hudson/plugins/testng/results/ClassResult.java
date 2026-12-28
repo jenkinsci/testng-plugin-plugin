@@ -208,6 +208,8 @@ public class ClassResult extends BaseResult {
         return list;
     }
 
+    // Include configuration methods at depth 4 from the report root (package, then class).
+    @Exported(name = "configuration-method", visibility = -1)
     public List<MethodResult> getConfigurationMethods() {
         List<MethodResult> list = new ArrayList<MethodResult>();
         for (MethodResult methodResult : this.testMethodList) {
