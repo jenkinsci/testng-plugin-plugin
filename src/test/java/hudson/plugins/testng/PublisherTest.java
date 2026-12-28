@@ -137,7 +137,10 @@ public class PublisherTest {
         assertTrue(after.getEscapeTestDescp()); // SECURITY-2788 - prevent XSS from test description
         assertTrue(after.getEscapeExceptionMsg()); // SECURITY-2788 - prevent XSS from test exception
 
-        r.assertEqualBeans(before, after, "reportFilenamePattern,escapeTestDescp,escapeExceptionMsg,showFailedBuilds");
+        r.assertEqualBeans(
+                before,
+                after,
+                "reportFilenamePattern,escapeTestDescp,escapeExceptionMsg,showFailedBuilds,thresholdMode");
     }
 
     @Issue("JENKINS-27121")
