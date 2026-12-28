@@ -443,7 +443,10 @@ public class Publisher extends Recorder implements SimpleBuildStep {
     @Symbol("testNG")
     public static final class DescriptorImpl extends BuildStepDescriptor<hudson.tasks.Publisher> {
 
-        /** Do not instantiate DescriptorImpl. */
+        /**
+         * Public for Jenkins/Guice injection; callers should use {@link Publisher#DESCRIPTOR}
+         * instead of instantiating directly.
+         */
         public DescriptorImpl() {
             super(Publisher.class);
         }

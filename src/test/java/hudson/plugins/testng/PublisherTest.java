@@ -8,6 +8,7 @@ import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.AbstractBuild;
 import hudson.model.BuildListener;
+import hudson.model.Descriptor;
 import hudson.model.FreeStyleProject;
 import hudson.model.Result;
 import java.io.ByteArrayOutputStream;
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.Map;
 import java.util.TreeMap;
+import org.jenkinsci.plugins.structs.SymbolLookup;
 import org.jenkinsci.plugins.structs.describable.DescribableModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -184,6 +186,8 @@ public class PublisherTest {
     @Test
     void testDescriptorGuiceInjectable() {
         assertNotNull(r.jenkins.getInjector().getInstance(Publisher.DescriptorImpl.class));
+        assertInstanceOf(Publisher.DescriptorImpl.class, SymbolLookup.get().find(Descriptor.class, "testNG"));
+        assertSame(Publisher.DESCRIPTOR, r.jenkins.getDescriptor(Publisher.class));
     }
 
     /* Used by other tests to modify allowUnescapedHTML flag */
