@@ -14,13 +14,16 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.text.DateFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -47,7 +50,7 @@ public class ResultsParser {
 
     public static final String DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss";
     public static final XmlPullParserFactory PARSER_FACTORY = createParserFactory();
-    private final DateFormat dateFormat;
+    private final DateTimeFormatter startTimeFormat;
 
     /** Build's logger to print logs as part of build's console output */
     private PrintStream logger;
@@ -127,7 +130,13 @@ public class ResultsParser {
     }
 
     public ResultsParser() {
-        this.dateFormat = new SimpleDateFormat(DATE_FORMAT);
+        // Accept Z, +05:30 and +0530. Only reports without an offset use the controller's zone.
+        this.startTimeFormat = new DateTimeFormatterBuilder()
+                .append(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                .appendPattern("[XXX][XX]")
+                .toFormatter(Locale.ROOT)
+                .withResolverStyle(ResolverStyle.STRICT)
+                .withZone(ZoneId.systemDefault());
     }
 
     public ResultsParser(PrintStream logger) {
@@ -413,6 +422,18 @@ public class ResultsParser {
         }
     }
 
+    private long parseStartTime(String value) {
+        if (value == null) {
+            return -1;
+        }
+        try {
+            return startTimeFormat.parse(value, Instant::from).toEpochMilli();
+        } catch (DateTimeParseException | ArithmeticException e) {
+            log("Unable to parse started-at value: " + value);
+            return -1;
+        }
+    }
+
     private void startTestMethod(
             String name,
             String testInstanceName,
@@ -421,19 +442,12 @@ public class ResultsParser {
             String duration,
             String startedAt,
             String isConfig) {
-        Date startedAtDate = null;
-        try {
-            startedAtDate = this.dateFormat.parse(startedAt);
-        } catch (ParseException e) {
-            log("Unable to parse started-at value: " + startedAt);
-        }
-
         currentMethod = new MethodResult(
                 name,
                 status,
                 description,
                 duration,
-                startedAtDate == null ? -1 : startedAtDate.getTime(),
+                parseStartTime(startedAt),
                 isConfig,
                 currentTestRunId,
                 currentTest.getName(),
