@@ -45,10 +45,59 @@ class PackageDurationTest {
         assertEquals(0f, pkg.getDuration());
     }
 
+    @Test
+    void countsUntimedMethodsWithoutInventingAnInterval() {
+        PackageResult pkg = new PackageResult("example");
+        addClass(pkg, "Untimed", -1, 50);
+
+        pkg.tally();
+
+        assertEquals(1, pkg.getPassCount());
+        assertEquals(0f, pkg.getChildren().getFirst().getDuration());
+        assertEquals(0f, pkg.getDuration());
+    }
+
+    @Test
+    void ignoresUnknownTimesButKeepsAValidStartAtTheEpoch() {
+        PackageResult pkg = new PackageResult("example");
+        addClass(pkg, "Mixed", 0, 250);
+        pkg.getChildren().getFirst().addTestMethods(List.of(method(-1, 2000)));
+        addClass(pkg, "Untimed", -1, 1000);
+
+        pkg.tally();
+
+        assertEquals(3, pkg.getPassCount());
+        assertEquals(0L, pkg.getStartTime());
+        assertEquals(0.25f, pkg.getDuration());
+    }
+
+    @Test
+    void anUntimedPackageDoesNotExtendTheReport() {
+        TestNGTestResult test = new TestNGTestResult("test");
+        test.addClassList(List.of(testClass("a", "Untimed", -1, 150), testClass("b", "Timed", 1000, 250)));
+        TestNGResult report = new TestNGResult();
+        report.addUniqueTests(List.of(test));
+
+        report.tally();
+
+        assertEquals(2, report.getPackageList().size());
+        assertEquals(0.25f, report.getDuration());
+        report.tally();
+        assertEquals(0.25f, report.getDuration());
+    }
+
     private static void addClass(PackageResult pkg, String name, long start, long duration) {
-        ClassResult result = new ClassResult("example", name);
-        result.addTestMethods(List.of(new MethodResult(
-                "test", "PASS", null, Long.toString(duration), start, null, "run", "test", "suite", null)));
-        pkg.getChildren().add(result);
+        pkg.getChildren().add(testClass(pkg.getName(), name, start, duration));
+    }
+
+    private static ClassResult testClass(String pkg, String name, long start, long duration) {
+        ClassResult result = new ClassResult(pkg, name);
+        result.addTestMethods(List.of(method(start, duration)));
+        return result;
+    }
+
+    private static MethodResult method(long start, long duration) {
+        return new MethodResult(
+                "test", "PASS", null, Long.toString(duration), start, null, "run", "test", "suite", null);
     }
 }

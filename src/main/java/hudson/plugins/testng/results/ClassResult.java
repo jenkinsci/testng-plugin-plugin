@@ -130,8 +130,7 @@ public class ClassResult extends BaseResult {
         this.fail = 0;
         this.skip = 0;
         this.pass = 0;
-        this.startTime = Long.MAX_VALUE; // start with max
-        this.endTime = 0; // start with min
+        TimeRange times = new TimeRange();
         Map<String, Integer> methodInstanceMap = new HashMap<String, Integer>();
 
         for (MethodResult methodResult : this.testMethodList) {
@@ -144,25 +143,8 @@ public class ClassResult extends BaseResult {
                     this.pass++;
                 }
             }
-            /*
-            It's possible that timestamps were not parsed correctly, so check for -1 values.
-            And then, we check for the oldest start time and latest end time to figure out
-            time taken to execute a class. (Same would be done for PackageResults and
-            TestNGResults as well.
-
-            Note that this helps give a better idea of time taken for test execution when
-            tests were run in parallel, but still doesn't give a good picture when all tests
-            within a class finished execute within a second, because millisecond information
-            is not available on the start time of method execution.
-             */
-            long timestamp = methodResult.getStartTime();
-            if (timestamp != -1 && this.startTime > timestamp) {
-                startTime = timestamp;
-            }
-            timestamp = methodResult.getEndTime();
-            if (timestamp != -1 && this.endTime < timestamp) {
-                endTime = timestamp;
-            }
+            // A duration without a start cannot place the method on the class timeline.
+            times.include(methodResult.getStartTime(), methodResult.getEndTime());
             methodResult.setParent(this);
             /*
              * Setup testUuids to ensure that methods with same names can be
@@ -177,6 +159,8 @@ public class ClassResult extends BaseResult {
                 methodInstanceMap.put(methodName, 0);
             }
         }
+        startTime = times.start;
+        endTime = times.end;
     }
 
     /*

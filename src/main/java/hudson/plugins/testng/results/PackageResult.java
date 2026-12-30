@@ -166,18 +166,21 @@ public class PackageResult extends BaseResult {
         fail = 0;
         skip = 0;
         pass = 0;
+        List<ClassResult> byStart = new ArrayList<>(classList.size());
         for (ClassResult _c : classList) {
             _c.setParent(this);
             _c.tally();
             fail += _c.getFailCount();
             skip += _c.getSkipCount();
             pass += _c.getPassCount();
+            if (_c.getStartTime() != UNKNOWN_START) {
+                byStart.add(_c);
+            }
         }
 
         // Use the report's timestamps only. An agent's clock can be ahead of the controller's.
-        List<ClassResult> byStart = new ArrayList<>(classList);
         byStart.sort(Comparator.comparingLong(ClassResult::getStartTime));
-        startTime = byStart.isEmpty() ? 0 : byStart.get(0).getStartTime();
+        startTime = byStart.isEmpty() ? UNKNOWN_START : byStart.get(0).getStartTime();
         duration = 0;
         long coveredUntil = startTime;
         for (ClassResult result : byStart) {
