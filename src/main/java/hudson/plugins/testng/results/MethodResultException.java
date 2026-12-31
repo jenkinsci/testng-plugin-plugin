@@ -14,7 +14,7 @@ public class MethodResultException implements Serializable {
     private String stackTrace;
 
     public MethodResultException(String exceptionName, String message, String shortStackTrace, String fullStackTrace) {
-        this.message = message == null ? null : message.trim();
+        this.message = message == null || message.isBlank() ? null : message.trim();
         this.exceptionName = exceptionName;
         trySettingData(shortStackTrace, fullStackTrace);
     }
@@ -36,13 +36,9 @@ public class MethodResultException implements Serializable {
      * @param fullStackTrace
      */
     private void trySettingData(String shortStackTrace, String fullStackTrace) {
-        String tmpStackTrace = shortStackTrace;
-        if (((shortStackTrace == null) || "".equals(shortStackTrace)) && (fullStackTrace != null)) {
-            // overwrite short st with full st, if available
-            tmpStackTrace = fullStackTrace;
-        }
-
-        stackTrace = tmpStackTrace.trim();
+        // A report may omit both traces or leave the short trace blank.
+        String trace = shortStackTrace == null || shortStackTrace.isBlank() ? fullStackTrace : shortStackTrace;
+        stackTrace = trace == null ? "" : trace.trim();
         int index;
 
         if (message == null) {
@@ -55,7 +51,6 @@ public class MethodResultException implements Serializable {
                 stackTrace = stackTrace.substring(index + 1, stackTrace.length());
             }
         } else {
-            message = message.trim();
             // message being present means first line will be of type
             // <exception class name>: <message>
             index = stackTrace.indexOf(": ");

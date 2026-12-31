@@ -1,0 +1,85 @@
+package hudson.plugins.testng.parser;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import hudson.plugins.testng.CommonUtil;
+import hudson.plugins.testng.results.MethodResultException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ExceptionTextTest {
+
+    @TempDir
+    Path directory;
+
+    @Test
+    void readsExceptionTextAfterXmlReserialization() throws IOException {
+        MethodResultException exception = parse("""
+                <message>expected A &amp; B</message>
+                <full-stacktrace>at example.Test.run(Test.java:42)</full-stacktrace>
+                """);
+        assertEquals("expected A & B", exception.getMessage());
+        assertEquals("at example.Test.run(Test.java:42)", exception.getStackTrace());
+    }
+
+    @Test
+    void joinsTextAndCdataAndPrefersTheShortTrace() throws IOException {
+        MethodResultException exception = parse("""
+                <message>expected <![CDATA[<one>]]> but got &lt;two&gt;</message>
+                <short-stacktrace><![CDATA[at example.Test]]>.run</short-stacktrace>
+                <full-stacktrace>longer trace</full-stacktrace>
+                """);
+        assertEquals("expected <one> but got <two>", exception.getMessage());
+        assertEquals("at example.Test.run", exception.getStackTrace());
+    }
+
+    @Test
+    void usesTheFullTraceWhenTheShortTraceIsBlank() throws IOException {
+        MethodResultException exception = parse("""
+                <short-stacktrace>  </short-stacktrace>
+                <full-stacktrace><![CDATA[at example.Test.run(Test.java:42)]]></full-stacktrace>
+                """);
+        assertEquals("at example.Test.run(Test.java:42)", exception.getStackTrace());
+    }
+
+    @Test
+    void emptyMessageStillLetsTheSummaryShowTheStackTrace() throws IOException {
+        MethodResultException exception = parse("""
+                <message/>
+                <full-stacktrace><![CDATA[java.lang.AssertionError
+                at example.Test.run(Test.java:42)]]></full-stacktrace>
+                """);
+        assertNull(exception.getMessage());
+        assertEquals("at example.Test.run(Test.java:42)", exception.getStackTrace());
+    }
+
+    @Test
+    void keepsExceptionDetailsWithoutAStackTrace() throws IOException {
+        MethodResultException exception = parse("<message><![CDATA[failed]]></message>");
+        assertEquals("java.lang.AssertionError", exception.getExceptionName());
+        assertEquals("failed", exception.getMessage());
+        assertTrue(exception.getStackTrace().isEmpty());
+    }
+
+    private MethodResultException parse(String details) throws IOException {
+        Path file = directory.resolve("testng-results.xml");
+        Files.writeString(file, """
+                <testng-results>
+                  <suite name="suite"><test name="test"><class name="example.Test">
+                    <test-method name="run" status="FAIL" duration-ms="1" started-at="2025-01-01T00:00:00Z">
+                      <exception class="java.lang.AssertionError">%s</exception>
+                    </test-method>
+                  </class></test></suite>
+                </testng-results>
+                """.formatted(details));
+        return CommonUtil.getResults(file.toString())
+                .getFailedTests()
+                .getFirst()
+                .getException();
+    }
+}

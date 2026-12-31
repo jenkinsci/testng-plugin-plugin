@@ -217,13 +217,13 @@ public class ResultsParser {
                                     startException(get("class"));
                                     break;
                                 case MESSAGE:
-                                    currentCDATAParent = TAGS.MESSAGE;
+                                    currentMessage = xmlPullParser.nextText();
                                     break;
                                 case SHORT_STACKTRACE:
-                                    currentCDATAParent = TAGS.SHORT_STACKTRACE;
+                                    currentShortStackTrace = xmlPullParser.nextText();
                                     break;
                                 case FULL_STACKTRACE:
-                                    currentCDATAParent = TAGS.FULL_STACKTRACE;
+                                    currentFullStackTrace = xmlPullParser.nextText();
                                     break;
                                 default:
                                 // TODO: log ignored tags
@@ -262,11 +262,6 @@ public class ResultsParser {
                                     break;
                                 case EXCEPTION:
                                     finishException();
-                                    break;
-                                case MESSAGE:
-                                case SHORT_STACKTRACE:
-                                case FULL_STACKTRACE:
-                                    currentCDATAParent = TAGS.UNKNOWN;
                                     break;
                                 default:
                                 // TODO: log ignored tags
@@ -395,15 +390,6 @@ public class ResultsParser {
         switch (currentCDATAParent) {
             case PARAMS:
                 currentMethodParamsList.add(xmlPullParser.getText());
-                break;
-            case MESSAGE:
-                currentMessage = xmlPullParser.getText();
-                break;
-            case FULL_STACKTRACE:
-                currentFullStackTrace = xmlPullParser.getText();
-                break;
-            case SHORT_STACKTRACE:
-                currentShortStackTrace = xmlPullParser.getText();
                 break;
             case LINE:
                 currentLine = xmlPullParser.getText();
