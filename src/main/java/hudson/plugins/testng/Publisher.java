@@ -1,6 +1,7 @@
 package hudson.plugins.testng;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
+import hudson.AbortException;
 import hudson.EnvVars;
 import hudson.Extension;
 import hudson.FilePath;
@@ -35,6 +36,7 @@ public class Publisher extends Recorder implements SimpleBuildStep {
 
     // ant style regex pattern to find report files
     private String reportFilenamePattern = "**/testng-results.xml";
+    private boolean failOnMissingResults;
     // should test description be HTML escaped or not
     private boolean escapeTestDescp = true;
     // should exception messages be HTML escaped or not
@@ -94,6 +96,15 @@ public class Publisher extends Recorder implements SimpleBuildStep {
     @DataBoundSetter
     public void setReportFilenamePattern(String reportFilenamePattern) {
         this.reportFilenamePattern = reportFilenamePattern;
+    }
+
+    public boolean getFailOnMissingResults() {
+        return failOnMissingResults;
+    }
+
+    @DataBoundSetter
+    public void setFailOnMissingResults(boolean failOnMissingResults) {
+        this.failOnMissingResults = failOnMissingResults;
     }
 
     public boolean getEscapeTestDescp() {
@@ -230,8 +241,7 @@ public class Publisher extends Recorder implements SimpleBuildStep {
         FilePath[] paths = locateReports(workspace, pathsPattern);
 
         if (paths.length == 0) {
-            logger.println("Did not find any matching files.");
-            // build can still continue
+            missingResults(logger, "Did not find any matching files.");
             return;
         }
 
@@ -239,11 +249,13 @@ public class Publisher extends Recorder implements SimpleBuildStep {
          * filter out the reports based on timestamps. See JENKINS-12187
          */
         paths = checkReports(build, paths, logger);
+        if (failOnMissingResults && paths.length == 0) {
+            throw new AbortException("No matching TestNG reports were produced by this build.");
+        }
 
         boolean filesSaved = saveReports(getTestNGReport(build), paths, logger);
         if (!filesSaved) {
-            // TODO consider throwing AbortException instead
-            logger.println("Failed to save TestNG XML reports");
+            missingResults(logger, "Failed to save TestNG XML reports");
             return;
         }
 
@@ -251,10 +263,7 @@ public class Publisher extends Recorder implements SimpleBuildStep {
         try {
             results = TestNGTestResultBuildAction.loadResults(build, logger);
         } catch (Throwable t) {
-            /*
-             * don't fail build if TestNG parser barfs.
-             * only print out the exception to console.
-             */
+            // Keep parser diagnostics in the log even if missing results fail the step.
             t.printStackTrace(logger);
         }
 
@@ -262,6 +271,9 @@ public class Publisher extends Recorder implements SimpleBuildStep {
             // create an individual report for all of the results and add it to the build
             build.addAction(
                     new TestNGTestResultBuildAction(results, escapeTestDescp, escapeExceptionMsg, showFailedBuilds));
+            if (failOnMissingResults && results.getTotalCount() == 0) {
+                throw new AbortException("TestNG reports contained no test methods.");
+            }
             if (failureOnFailedTestConfig && results.getFailedConfigCount() > 0) {
                 logger.println("Failed configuration methods found. Marking build as FAILURE.");
                 build.setResult(Result.FAILURE);
@@ -315,11 +327,18 @@ public class Publisher extends Recorder implements SimpleBuildStep {
                 }
             }
         } else {
-            logger.println("Found matching files but did not find any TestNG results.");
+            missingResults(logger, "Found matching files but did not find any TestNG results.");
             return;
         }
         logger.println("TestNG Reports Processing: FINISH");
         return;
+    }
+
+    private void missingResults(PrintStream logger, String message) throws AbortException {
+        if (failOnMissingResults) {
+            throw new AbortException(message);
+        }
+        logger.println(message);
     }
 
     /**
