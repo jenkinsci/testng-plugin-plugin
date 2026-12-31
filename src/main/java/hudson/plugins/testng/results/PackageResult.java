@@ -31,6 +31,7 @@ public class PackageResult extends BaseResult {
 
     // cached vars updated using tally method
     private transient long startTime;
+    private transient long endTime;
     private transient long duration;
     private transient int fail;
     private transient int skip;
@@ -68,7 +69,8 @@ public class PackageResult extends BaseResult {
     }
 
     public long getEndTime() {
-        return startTime + duration;
+        // Package duration excludes gaps between classes, but the report needs the actual finish time.
+        return endTime;
     }
 
     @Override
@@ -163,6 +165,7 @@ public class PackageResult extends BaseResult {
 
     @Override
     public void tally() {
+        endTime = -1;
         fail = 0;
         skip = 0;
         pass = 0;
@@ -170,6 +173,9 @@ public class PackageResult extends BaseResult {
         for (ClassResult _c : classList) {
             _c.setParent(this);
             _c.tally();
+            if (_c.getStartTime() <= _c.getEndTime()) {
+                endTime = Math.max(endTime, _c.getEndTime());
+            }
             fail += _c.getFailCount();
             skip += _c.getSkipCount();
             pass += _c.getPassCount();
