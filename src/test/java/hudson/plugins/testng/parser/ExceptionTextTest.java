@@ -59,6 +59,28 @@ class ExceptionTextTest {
     }
 
     @Test
+    void preservesTheFirstFrameWhenThereIsNoExceptionHeader() throws IOException {
+        MethodResultException exception = parse("""
+                <message/>
+                <full-stacktrace>at example.Test.run(Test.java:42)
+                at example.Suite.start(Suite.java:10)</full-stacktrace>
+                """);
+        assertEquals(
+                "at example.Test.run(Test.java:42)\nat example.Suite.start(Suite.java:10)", exception.getStackTrace());
+    }
+
+    @Test
+    void removesTheMessageOnlyFromTheExceptionHeader() throws IOException {
+        MethodResultException exception = parse("""
+                <message>run</message>
+                <full-stacktrace>java.lang.AssertionError: run
+                at example.Test.run(Test.java:42)</full-stacktrace>
+                """);
+        assertEquals(
+                "at example.Test.run(Test.java:42)", exception.getStackTrace().trim());
+    }
+
+    @Test
     void keepsExceptionDetailsWithoutAStackTrace() throws IOException {
         MethodResultException exception = parse("<message><![CDATA[failed]]></message>");
         assertEquals("java.lang.AssertionError", exception.getExceptionName());

@@ -39,27 +39,26 @@ public class MethodResultException implements Serializable {
         // A report may omit both traces or leave the short trace blank.
         String trace = shortStackTrace == null || shortStackTrace.isBlank() ? fullStackTrace : shortStackTrace;
         stackTrace = trace == null ? "" : trace.trim();
-        int index;
+        // TestNG usually repeats the exception header, but some reports only contain frames.
+        int separator = stackTrace.indexOf(message == null ? "\n" : ": ");
+        if (separator < 0 || stackTrace.startsWith("at ")) {
+            return;
+        }
+        String name = stackTrace.substring(0, separator).stripTrailing();
+        if (exceptionName == null || exceptionName.isEmpty()) {
+            exceptionName = name;
+        } else if (!exceptionName.equals(name)) {
+            return;
+        }
 
         if (message == null) {
-            // no message means first line will only show exception class name
-            index = stackTrace.indexOf("\n");
-            if (index != -1) {
-                if (exceptionName == null || exceptionName.isEmpty()) {
-                    exceptionName = stackTrace.substring(0, index);
-                }
-                stackTrace = stackTrace.substring(index + 1, stackTrace.length());
-            }
+            stackTrace = stackTrace.substring(separator + 1);
         } else {
-            // message being present means first line will be of type
-            // <exception class name>: <message>
-            index = stackTrace.indexOf(": ");
-            if (index != -1) {
-                if (exceptionName == null || exceptionName.isEmpty()) {
-                    exceptionName = stackTrace.substring(0, index);
-                }
-                stackTrace =
-                        stackTrace.substring(index + 2, stackTrace.length()).replace(message, "");
+            stackTrace = stackTrace.substring(separator + 2);
+            if (stackTrace.equals(message)
+                    || stackTrace.startsWith(message + "\n")
+                    || stackTrace.startsWith(message + "\r\n")) {
+                stackTrace = stackTrace.substring(message.length());
             }
         }
     }
