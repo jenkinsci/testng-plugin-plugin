@@ -44,7 +44,7 @@ if (my.result.failCount != 0) {
                         }
                         text(" ")
                         a(href:"${failedTest.upUrl}") {
-                            text("${failedTest.parent.canonicalName}.${failedTest.name}")
+                            text("${failedTest.parent.canonicalName}.${FormatUtil.formatMethodName(failedTest)}")
                         }
                         div(id:"${failedTest.id}", style: "display:none", class: "hidden") {
                             text("Loading...")
@@ -189,7 +189,7 @@ def printMethods(type, tableName, methodList, showMoreArrows) {
                             text(" ")
                         }
                         a(href:"${method.upUrl}") {
-                            text("${method.parent.canonicalName}.${method.name}")
+                            text("${method.parent.canonicalName}.${FormatUtil.formatMethodName(method)}")
                         }
                         if (showMoreArrows) {
                             div(id:"${method.id}", style: "display:none", class: "hidden") {
