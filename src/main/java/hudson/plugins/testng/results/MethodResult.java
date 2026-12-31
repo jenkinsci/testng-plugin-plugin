@@ -1,14 +1,18 @@
 package hudson.plugins.testng.results;
 
+import hudson.Util;
 import hudson.model.Run;
+import hudson.plugins.testng.PluginImpl;
 import hudson.plugins.testng.TestNGTestResultBuildAction;
 import hudson.plugins.testng.util.GraphHelper;
+import hudson.plugins.testng.util.GraphHelper.MethodExecution;
 import hudson.tasks.test.TestResult;
 import hudson.util.ChartUtil;
 import hudson.util.DataSetBuilder;
 import hudson.util.Graph;
 import java.io.IOException;
 import java.util.*;
+import java.util.stream.Stream;
 import org.jfree.chart.JFreeChart;
 import org.kohsuke.stapler.StaplerRequest2;
 import org.kohsuke.stapler.StaplerResponse2;
@@ -42,6 +46,8 @@ public class MethodResult extends BaseResult {
     private List<String> groups;
     // parameters passed into this test (if any)
     private List<String> parameters;
+    private List<String> arguments;
+    private String signature;
     // already stored with lines separated using <br/>
     private String reporterOutput;
 
@@ -226,7 +232,19 @@ public class MethodResult extends BaseResult {
     }
 
     public void setParameters(List<String> parameters) {
+        setParameters(parameters, parameters);
+    }
+
+    public void setParameters(List<String> parameters, List<String> arguments) {
+        // Keep the exported CDATA list unchanged, including when it differs from the argument list.
         this.parameters = parameters;
+        this.arguments = Objects.equals(parameters, arguments) ? parameters : arguments;
+    }
+
+    public void setSignature(String signature) {
+        // TestNG appends priority and a per-run instance ID after the declaration.
+        int end = signature == null ? -1 : signature.indexOf(')');
+        this.signature = end < 0 ? null : signature.substring(0, end + 1).replace(" ", "");
     }
 
     public boolean isConfig() {
@@ -282,111 +300,87 @@ public class MethodResult extends BaseResult {
             return null;
         }
 
-        final DataSetBuilder<String, ChartUtil.NumberOnlyBuildLabel> dataSetBuilder =
-                new DataSetBuilder<String, ChartUtil.NumberOnlyBuildLabel>();
-        final Map<ChartUtil.NumberOnlyBuildLabel, String> statusMap =
-                new HashMap<ChartUtil.NumberOnlyBuildLabel, String>();
-
-        populateDataSetBuilder(dataSetBuilder, statusMap);
+        var dataSetBuilder = new DataSetBuilder<String, ChartUtil.NumberOnlyBuildLabel>();
+        var executions = new HashMap<ChartUtil.NumberOnlyBuildLabel, MethodExecution>();
+        populateDataSetBuilder(dataSetBuilder, executions);
         return new Graph(-1, 800, 150) {
             protected JFreeChart createGraph() {
-                return GraphHelper.createMethodChart(
-                        req,
-                        dataSetBuilder.build(),
-                        statusMap,
-                        // getUrl instead of getUpUrl as latter gets the complete url and we only
-                        // need
-                        // relative url path from a specific build
-                        getUrl());
+                return GraphHelper.createMethodChart(dataSetBuilder.build(), executions::get);
             }
         };
     }
 
-    /**
-     * Populates the data set build with results from any successive and at max 9 previous builds.
-     *
-     * @param dataSetBuilder the data set
-     * @param statusMap key as build and value as the execution status (result) of test method
-     *     execution
-     */
     private void populateDataSetBuilder(
             DataSetBuilder<String, ChartUtil.NumberOnlyBuildLabel> dataSetBuilder,
-            Map<ChartUtil.NumberOnlyBuildLabel, String> statusMap) {
-        int count = 0;
+            Map<ChartUtil.NumberOnlyBuildLabel, MethodExecution> executions) {
+        long invocationIndex = matchingInvocations((ClassResult) getParent())
+                .takeWhile(method -> method != this)
+                .count();
         for (Run<?, ?> build = getRun(); build != null; build = build.getNextBuild()) {
-            addData(dataSetBuilder, statusMap, build);
+            addData(dataSetBuilder, executions, build, invocationIndex);
         }
-        for (Run<?, ?> build = getRun();
-                build != null && count++ < 10;
-                // getting running builds as well (will deal accordingly)
-                build = build.getPreviousBuild()) {
-            addData(dataSetBuilder, statusMap, build);
+        Run<?, ?> previous = getRun().getPreviousBuild();
+        for (int i = 0; previous != null && i < 9; i++) {
+            addData(dataSetBuilder, executions, previous, invocationIndex);
+            previous = previous.getPreviousBuild();
         }
     }
 
     private void addData(
             DataSetBuilder<String, ChartUtil.NumberOnlyBuildLabel> dataSetBuilder,
-            Map<ChartUtil.NumberOnlyBuildLabel, String> statusMap,
-            Run<?, ?> build) {
+            Map<ChartUtil.NumberOnlyBuildLabel, MethodExecution> executions,
+            Run<?, ?> build,
+            long invocationIndex) {
         ChartUtil.NumberOnlyBuildLabel label = new ChartUtil.NumberOnlyBuildLabel(build);
-        TestNGTestResultBuildAction action = build.getAction(TestNGTestResultBuildAction.class);
-        TestNGResult results;
-        MethodResult methodResult = null;
-        if (action != null && (results = action.getResult()) != null) {
-            methodResult = getMethodResult(results);
-        }
-
+        MethodResult methodResult = getMethodResult(build, invocationIndex);
         if (methodResult == null) {
             dataSetBuilder.add(0, "resultRow", label);
-            // deal with builds still running
-            if (build.isBuilding()) {
-                statusMap.put(label, "BUILD IN PROGRESS");
-            } else {
-                statusMap.put(label, "UNKNOWN");
-            }
+            executions.put(label, new MethodExecution(build.isBuilding() ? "BUILD IN PROGRESS" : "UNKNOWN", null));
         } else {
-            // status is PASS, FAIL or SKIP
             dataSetBuilder.add(methodResult.getDuration(), "resultRow", label);
-            statusMap.put(label, methodResult.getStatus());
+            executions.put(label, new MethodExecution(methodResult.getStatus(), methodResult.chartPath()));
         }
     }
 
-    /**
-     * Gets the method result, if any, from the given set of test results. Searches for method
-     * result that matches the url of this method
-     *
-     * @param results test results
-     * @return method result
-     */
-    private MethodResult getMethodResult(TestNGResult results) {
-        Map<String, PackageResult> packageMap = results.getPackageMap();
-        // get package name!
-        String methodPackageName = getParent().getParent().getName();
-        String methodClassName = getParent().getName();
+    private String chartPath() {
+        ClassResult owner = (ClassResult) getParent();
+        return "/" + PluginImpl.URL + "/" + Util.rawEncode(owner.getPkgName()) + "/" + Util.rawEncode(owner.getName())
+                + "/" + Util.rawEncode(getSafeName()) + "/";
+    }
 
-        if (packageMap.containsKey(methodPackageName)
-                && packageMap.get(methodPackageName).getChildren() != null) {
-            List<ClassResult> classResults = packageMap.get(methodPackageName).getChildren();
-            for (ClassResult classResult : classResults) {
-                if (classResult.getName().equals(methodClassName)) {
-                    List<MethodResult> methodResults;
-                    if (this.isConfig) {
-                        methodResults = classResult.getConfigurationMethods();
-                    } else {
-                        methodResults = classResult.getTestMethods();
-                    }
-
-                    if (methodResults != null) {
-                        for (MethodResult methodResult : methodResults) {
-                            if (methodResult.getUrl().equals(this.getUrl())) {
-                                return methodResult;
-                            }
-                        }
-                    }
-                }
+    private MethodResult getMethodResult(Run<?, ?> build, long invocationIndex) {
+        if (build == getRun()) {
+            return this;
+        }
+        TestNGTestResultBuildAction action = build.getAction(TestNGTestResultBuildAction.class);
+        if (action == null) {
+            return null;
+        }
+        ClassResult owner = (ClassResult) getParent();
+        PackageResult pkg = action.getResult().getPackageMap().get(owner.getPkgName());
+        if (pkg == null) {
+            return null;
+        }
+        for (ClassResult candidate : pkg.getChildren()) {
+            if (candidate.getName().equals(owner.getName())) {
+                return matchingInvocations(candidate)
+                        .skip(invocationIndex)
+                        .findFirst()
+                        .orElse(null);
             }
         }
         return null;
+    }
+
+    private Stream<MethodResult> matchingInvocations(ClassResult clazz) {
+        return clazz.getChildren().stream()
+                .filter(method -> name.equals(method.name)
+                        && isConfig == method.isConfig
+                        && (signature == null || method.signature == null || signature.equals(method.signature))
+                        && Objects.equals(arguments, method.arguments)
+                        && Objects.equals(testInstanceName, method.testInstanceName)
+                        && Objects.equals(parentTestName, method.parentTestName)
+                        && Objects.equals(parentSuiteName, method.parentSuiteName));
     }
 
     /**

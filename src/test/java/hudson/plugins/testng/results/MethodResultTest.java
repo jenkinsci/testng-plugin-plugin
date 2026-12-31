@@ -22,6 +22,8 @@ import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.CreateFileBuilder;
+import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.TestBuilder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -325,6 +327,62 @@ class MethodResultTest {
         r.assertStringContains(contents, "Parameter #2");
         r.assertStringContains(contents, "Anne Marie");
         r.assertStringContains(contents, "37");
+    }
+
+    @Issue("JENKINS-65146")
+    @Test
+    void methodHistoryFollowsDataProviderParametersAcrossBuilds(JenkinsRule r) throws Exception {
+        FreeStyleProject project = r.createFreeStyleProject();
+        Publisher publisher = new Publisher();
+        publisher.setReportFilenamePattern("testng.xml");
+        project.getPublishersList().add(publisher);
+
+        String report = """
+                <testng-results><suite name="suite"><test name="test"><class name="Colors">
+                  %s
+                </class></test></suite></testng-results>
+                """;
+        String row = """
+                <test-method name="check" status="PASS" started-at="2024-01-01T00:00:00Z" duration-ms="%d">
+                  <params><param index="0">%s</param><param index="1">%s</param></params>
+                </test-method>
+                """;
+        String red = "<value><![CDATA[red]]></value>";
+        String nil = "<value is-null=\"true\"/>";
+        String nullFirst = row.formatted(500, nil, red);
+        String firstInvocation = row.formatted(750, red, nil);
+
+        // The second check(red, null) moves from check_2 to check_1, then disappears.
+        FreeStyleBuild first = buildWithReport(
+                r, project, report.formatted(nullFirst + firstInvocation + row.formatted(1250, red, nil)));
+        FreeStyleBuild second = buildWithReport(
+                r, project, report.formatted(firstInvocation + row.formatted(2500, red, nil) + nullFirst));
+        buildWithReport(r, project, report.formatted(firstInvocation + nullFirst));
+
+        String method = PluginImpl.URL + "/No%20Package/Colors/check";
+        try (var client = r.createWebClient()) {
+            String map = client.goTo(second.getUrl() + method + "_1/graphMap", "text/plain")
+                    .getWebResponse()
+                    .getContentAsString();
+            HtmlElement chart = client.loadHtmlCodeIntoCurrentWindow(map).getBody();
+            String root = r.getURL().getPath();
+            assertEquals(3, chart.getElementsByTagName("area").size());
+            assertChartBar(chart, root + first.getUrl() + method + "_2/", 1.25);
+            assertChartBar(chart, root + second.getUrl() + method + "_1/", 2.5);
+            assertFalse(chart.getOneHtmlElementByAttribute("area", "title", "unknown")
+                    .hasAttribute("href"));
+        }
+    }
+
+    private static FreeStyleBuild buildWithReport(JenkinsRule r, FreeStyleProject project, String report)
+            throws Exception {
+        project.getBuildersList().replace(new CreateFileBuilder("testng.xml", report));
+        return r.buildAndAssertSuccess(project);
+    }
+
+    private static void assertChartBar(HtmlElement chart, String url, double seconds) {
+        HtmlElement bar = chart.getOneHtmlElementByAttribute("area", "href", url);
+        assertEquals("%.3f secs".formatted(seconds), bar.getAttribute("title"), url);
     }
 
     /**

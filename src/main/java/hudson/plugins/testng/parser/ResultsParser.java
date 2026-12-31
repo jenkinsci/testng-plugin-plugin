@@ -67,6 +67,8 @@ public class ResultsParser {
     private List<ClassResult> currentClassList;
     private List<MethodResult> currentMethodList;
     private List<String> currentMethodParamsList;
+    private List<String> currentArguments;
+    private int valueStart;
     private TestNGTestResult currentTest;
     private ClassResult currentClass;
     private String currentTestRunId;
@@ -201,6 +203,7 @@ public class ResultsParser {
                                             get("duration-ms"),
                                             get("started-at"),
                                             get("is-config"));
+                                    currentMethod.setSignature(get("signature"));
                                     break;
                                 case REPORTER_OUTPUT:
                                     startReporterOutput();
@@ -212,6 +215,13 @@ public class ResultsParser {
                                 case PARAMS:
                                     startMethodParameters();
                                     currentCDATAParent = TAGS.PARAMS;
+                                    break;
+                                case VALUE:
+                                    if (currentMethodParamsList != null) {
+                                        valueStart = Boolean.parseBoolean(get("is-null"))
+                                                ? -1
+                                                : currentMethodParamsList.size();
+                                    }
                                     break;
                                 case EXCEPTION:
                                     startException(get("class"));
@@ -259,6 +269,11 @@ public class ResultsParser {
                                 case PARAMS:
                                     finishMethodParameters();
                                     currentCDATAParent = TAGS.UNKNOWN;
+                                    break;
+                                case VALUE:
+                                    if (currentMethodParamsList != null) {
+                                        finishParameterValue();
+                                    }
                                     break;
                                 case EXCEPTION:
                                     finishException();
@@ -384,11 +399,25 @@ public class ResultsParser {
 
     private void startMethodParameters() {
         currentMethodParamsList = new ArrayList<String>();
+        currentArguments = new ArrayList<>();
+    }
+
+    private void finishParameterValue() {
+        // TestNG can write zero (null) or several CDATA sections for a single argument.
+        int end = currentMethodParamsList.size();
+        if (valueStart < 0) {
+            currentArguments.add(null);
+        } else if (end == valueStart + 1) {
+            currentArguments.add(currentMethodParamsList.get(valueStart));
+        } else {
+            currentArguments.add(String.join("", currentMethodParamsList.subList(valueStart, end)));
+        }
     }
 
     private void finishMethodParameters() {
-        currentMethod.setParameters(currentMethodParamsList);
+        currentMethod.setParameters(currentMethodParamsList, currentArguments);
         currentMethodParamsList = null;
+        currentArguments = null;
     }
 
     private void handleCDATA() {
