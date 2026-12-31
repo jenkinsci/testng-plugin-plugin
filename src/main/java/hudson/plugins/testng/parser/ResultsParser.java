@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -105,7 +106,7 @@ public class ResultsParser {
             if (val == null) {
                 return UNKNOWN;
             }
-            val = val.toUpperCase().replace('-', '_');
+            val = val.toUpperCase(Locale.ROOT).replace('-', '_');
             try {
                 return TAGS.valueOf(val);
             } catch (IllegalArgumentException e) {
