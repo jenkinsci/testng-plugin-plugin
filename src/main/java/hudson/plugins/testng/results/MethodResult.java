@@ -233,6 +233,11 @@ public class MethodResult extends BaseResult {
         return isConfig;
     }
 
+    /** Whether to display the method execution trend and load its build history. */
+    public boolean isTrendChartEnabled() {
+        return !Boolean.getBoolean(MethodResult.class.getName() + ".disableTrendChart");
+    }
+
     /**
      * Creates test method execution history graph.
      *
@@ -277,6 +282,10 @@ public class MethodResult extends BaseResult {
      * @return a graph
      */
     private hudson.util.Graph getGraph(final StaplerRequest2 req, StaplerResponse2 rsp) {
+        if (!isTrendChartEnabled()) {
+            rsp.setStatus(StaplerResponse2.SC_NOT_FOUND);
+            return null;
+        }
         Calendar t = getRun().getParent().getLastCompletedBuild().getTimestamp();
         if (req.checkIfModified(t, rsp)) {
             return null;
