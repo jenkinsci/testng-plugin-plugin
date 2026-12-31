@@ -425,7 +425,7 @@ public class MethodResult extends BaseResult {
 
     @Override
     public Collection<? extends TestResult> getChildren() {
-        return null;
+        return Collections.emptyList();
     }
 
     @Override
