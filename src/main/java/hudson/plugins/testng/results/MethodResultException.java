@@ -45,6 +45,10 @@ public class MethodResultException implements Serializable {
             return;
         }
         String name = stackTrace.substring(0, separator).stripTrailing();
+        // TestNG can leave the separator after the class name for an empty message.
+        if (message == null && name.endsWith(":")) {
+            name = name.substring(0, name.length() - 1);
+        }
         if (exceptionName == null || exceptionName.isEmpty()) {
             exceptionName = name;
         } else if (!exceptionName.equals(name)) {

@@ -362,19 +362,15 @@ public class ResultsParser {
     }
 
     private void startException(String exceptionName) {
+        currentMessage = null;
+        currentShortStackTrace = null;
+        currentFullStackTrace = null;
         this.exceptionName = exceptionName;
     }
 
     private void finishException() {
-        MethodResultException mrEx =
-                new MethodResultException(exceptionName, currentMessage, currentShortStackTrace, currentFullStackTrace);
-        currentMethod.setException(mrEx);
-
-        mrEx = null;
-        currentMessage = null;
-        currentShortStackTrace = null;
-        currentFullStackTrace = null;
-        exceptionName = null;
+        currentMethod.setException(new MethodResultException(
+                exceptionName, currentMessage, currentShortStackTrace, currentFullStackTrace));
     }
 
     private void startMethodParameters() {
