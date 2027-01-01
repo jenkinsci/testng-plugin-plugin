@@ -341,14 +341,17 @@ class TestNGTestResultBuildActionTest {
             public boolean perform(AbstractBuild<?, ?> build, Launcher launcher, BuildListener listener)
                     throws InterruptedException, IOException {
                 String contents = CommonUtil.getContents(Constants.TESTNG_SKIPPED_TEST);
-                build.getWorkspace().child("testng.xml").write(contents, "UTF-8");
+                var report = build.getWorkspace().child("testng.xml");
+                report.write(contents, "UTF-8");
+                // Exercise the skip threshold even when the filesystem clock lags the build clock.
+                report.touch(build.getTimeInMillis());
                 return true;
             }
         });
 
         // run build
         FreeStyleBuild build = p.scheduleBuild2(0).get();
-        assertSame(Result.UNSTABLE, build.getResult());
+        r.assertBuildStatus(Result.UNSTABLE, build);
     }
 
     @Test
