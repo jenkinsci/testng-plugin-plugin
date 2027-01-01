@@ -1,5 +1,6 @@
 package hudson.plugins.testng.results;
 
+import hudson.Util;
 import hudson.model.Run;
 import hudson.plugins.testng.TestNGTestResultBuildAction;
 import hudson.plugins.testng.util.GraphHelper;
@@ -42,8 +43,9 @@ public class MethodResult extends BaseResult {
     private List<String> groups;
     // parameters passed into this test (if any)
     private List<String> parameters;
-    // already stored with lines separated using <br/>
+    // Preformatted output supplied by callers of setReporterOutput.
     private String reporterOutput;
+    private List<String> reporterOutputLines;
 
     /**
      * unique id for this test's run (helps associate the test method with related configuration
@@ -411,16 +413,40 @@ public class MethodResult extends BaseResult {
         return "result-passed";
     }
 
-    /** */
+    /** Sets already escaped output with lines separated by HTML breaks. */
     public void setReporterOutput(String reporterOutput) {
         this.reporterOutput = reporterOutput;
+        this.reporterOutputLines = null;
     }
 
-    /**
-     * @return reporter output
-     */
+    public void setReporterOutputLines(List<String> lines) {
+        this.reporterOutputLines = List.copyOf(lines);
+        this.reporterOutput = null;
+    }
+
+    /** Keep the escaped representation for callers outside the method page. */
     public String getReporterOutput() {
-        return reporterOutput;
+        return formatReporterOutput(true);
+    }
+
+    public String getReporterOutputForDisplay() {
+        if (reporterOutputLines != null
+                && getTestResultAction() instanceof TestNGTestResultBuildAction action
+                && action.isReporterOutputHtmlEnabled()) {
+            return formatReporterOutput(false);
+        }
+        return getReporterOutput();
+    }
+
+    private String formatReporterOutput(boolean escape) {
+        if (reporterOutputLines == null) {
+            return reporterOutput;
+        }
+        StringBuilder output = new StringBuilder();
+        for (String line : reporterOutputLines) {
+            output.append(escape ? Util.escape(line) : line).append("<br/>");
+        }
+        return output.toString();
     }
 
     @Override

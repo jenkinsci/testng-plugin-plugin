@@ -1,7 +1,6 @@
 package hudson.plugins.testng.parser;
 
 import hudson.FilePath;
-import hudson.Util;
 import hudson.plugins.testng.results.ClassResult;
 import hudson.plugins.testng.results.MethodResult;
 import hudson.plugins.testng.results.MethodResultException;
@@ -60,7 +59,7 @@ public class ResultsParser {
      * We maintain only a single ClassResult for all <class>s with the same fqdn
      */
     private Map<String, ClassResult> classResultMap = new HashMap<String, ClassResult>();
-    private StringBuilder reporterOutputBuilder;
+    private List<String> reporterOutputLines;
     private Map<String, List<String>> methodGroupMap = new HashMap<String, List<String>>();
     private TestNGResult finalResults;
     private List<TestNGTestResult> testList;
@@ -305,14 +304,14 @@ public class ResultsParser {
     }
 
     private void startLine() {
-        if (currentMethod != null && reporterOutputBuilder == null) {
-            reporterOutputBuilder = new StringBuilder("");
+        if (currentMethod != null && reporterOutputLines == null) {
+            reporterOutputLines = new ArrayList<>();
         }
     }
 
     private void endLine() {
         if (currentMethod != null) {
-            reporterOutputBuilder.append(Util.escape(currentLine)).append("<br/>");
+            reporterOutputLines.add(String.valueOf(currentLine));
         }
     }
 
@@ -323,10 +322,10 @@ public class ResultsParser {
 
     private void endReporterOutput() {
         // some test method might have reporter output lines
-        if (currentMethod != null && reporterOutputBuilder != null) {
-            currentMethod.setReporterOutput(reporterOutputBuilder.toString());
+        if (currentMethod != null && reporterOutputLines != null) {
+            currentMethod.setReporterOutputLines(reporterOutputLines);
         }
-        reporterOutputBuilder = null;
+        reporterOutputLines = null;
     }
 
     private void startGroupMethod(String className, String methodName) {
