@@ -55,9 +55,20 @@ public class TestNGTestResultBuildAction extends AbstractTestResultAction
     private final boolean escapeTestDescp;
     private final boolean escapeExceptionMsg;
     private final boolean showFailedBuilds;
+    // Builds saved before this option was added must never opt in implicitly.
+    private final boolean renderReporterOutputAsHtml;
 
     public TestNGTestResultBuildAction(
             TestNGResult testngResults, boolean escapeTestDescp, boolean escapeExceptionMsg, boolean showFailedBuilds) {
+        this(testngResults, escapeTestDescp, escapeExceptionMsg, showFailedBuilds, true);
+    }
+
+    TestNGTestResultBuildAction(
+            TestNGResult testngResults,
+            boolean escapeTestDescp,
+            boolean escapeExceptionMsg,
+            boolean showFailedBuilds,
+            boolean escapeReporterOutput) {
         if (testngResults != null) {
             this.testngResultRef = new WeakReference<TestNGResult>(testngResults);
 
@@ -67,6 +78,11 @@ public class TestNGTestResultBuildAction extends AbstractTestResultAction
         this.escapeTestDescp = escapeTestDescp;
         this.escapeExceptionMsg = escapeExceptionMsg;
         this.showFailedBuilds = showFailedBuilds;
+        this.renderReporterOutputAsHtml = !escapeReporterOutput && Publisher.getAllowUnescapedHTML();
+    }
+
+    public boolean isReporterOutputHtmlEnabled() {
+        return renderReporterOutputAsHtml && Publisher.getAllowUnescapedHTML();
     }
 
     private void count(TestNGResult testngResults) {

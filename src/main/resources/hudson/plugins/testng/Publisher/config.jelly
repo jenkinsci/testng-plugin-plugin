@@ -6,13 +6,16 @@
       <f:textbox value="${instance.reportFilenamePattern}" default="**/testng-results.xml"/>
    </f:entry>
    <f:advanced>
-      <j:if test="${hudson.plugins.testng.Publisher.allowUnescapedHTML}"> <!-- SECURITY-2788 - do not show configuration switches if ignored -->
-      <f:entry title="Escape Test description string?" field="escapeTestDescp">
-         <f:checkbox default="true" />
-	   </f:entry>
-	   <f:entry title="Escape exception messages?" field="escapeExceptionMsg">
-         <f:checkbox default="true" />
-      </f:entry>
+      <j:if test="${descriptor.unescapedHtmlAllowed}"> <!-- SECURITY-2788 - do not show configuration switches if ignored -->
+         <f:entry title="Escape Test description string?" field="escapeTestDescp">
+            <f:checkbox default="true" />
+         </f:entry>
+         <f:entry title="Escape exception messages?" field="escapeExceptionMsg">
+            <f:checkbox default="true" />
+         </f:entry>
+         <f:entry title="Escape Reporter Output?" field="escapeReporterOutput">
+            <f:checkbox default="true" />
+         </f:entry>
       </j:if> <!-- end of SECURITY-2788 - do not show configuration switches if ignored -->
       <f:entry title="Show failed builds in trend graph?" field="showFailedBuilds">
          <f:checkbox default="false" />

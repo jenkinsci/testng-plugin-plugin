@@ -39,6 +39,8 @@ public class Publisher extends Recorder implements SimpleBuildStep {
     private boolean escapeTestDescp = true;
     // should exception messages be HTML escaped or not
     private boolean escapeExceptionMsg = true;
+    // Old job configurations have no value for this option. Only an explicit false allows HTML.
+    private Boolean escapeReporterOutput;
     // failed config mark build as failure
     private boolean failureOnFailedTestConfig = false;
     // should failed builds be included in graphs or not
@@ -128,6 +130,15 @@ public class Publisher extends Recorder implements SimpleBuildStep {
         } else {
             this.escapeExceptionMsg = true;
         }
+    }
+
+    public boolean getEscapeReporterOutput() {
+        return !allowUnescapedHTML || !Boolean.FALSE.equals(escapeReporterOutput);
+    }
+
+    @DataBoundSetter
+    public void setEscapeReporterOutput(boolean escapeReporterOutput) {
+        this.escapeReporterOutput = !allowUnescapedHTML || escapeReporterOutput;
     }
 
     public boolean getFailureOnFailedTestConfig() {
@@ -260,8 +271,8 @@ public class Publisher extends Recorder implements SimpleBuildStep {
 
         if (results.getTestList().size() > 0) {
             // create an individual report for all of the results and add it to the build
-            build.addAction(
-                    new TestNGTestResultBuildAction(results, escapeTestDescp, escapeExceptionMsg, showFailedBuilds));
+            build.addAction(new TestNGTestResultBuildAction(
+                    results, escapeTestDescp, escapeExceptionMsg, showFailedBuilds, getEscapeReporterOutput()));
             if (failureOnFailedTestConfig && results.getFailedConfigCount() > 0) {
                 logger.println("Failed configuration methods found. Marking build as FAILURE.");
                 build.setResult(Result.FAILURE);
@@ -460,6 +471,10 @@ public class Publisher extends Recorder implements SimpleBuildStep {
         public hudson.tasks.Publisher newInstance(@NonNull StaplerRequest2 req, JSONObject formData)
                 throws FormException {
             return req.bindJSON(Publisher.class, formData);
+        }
+
+        public boolean isUnescapedHtmlAllowed() {
+            return Publisher.getAllowUnescapedHTML();
         }
 
         public boolean isApplicable(Class<? extends AbstractProject> aClass) {

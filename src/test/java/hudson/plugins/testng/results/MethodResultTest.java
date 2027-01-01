@@ -14,6 +14,7 @@ import hudson.plugins.testng.Constants;
 import hudson.plugins.testng.PluginImpl;
 import hudson.plugins.testng.Publisher;
 import hudson.plugins.testng.PublisherTest;
+import hudson.plugins.testng.TestNGTestResultBuildAction;
 import hudson.tasks.test.AbstractTestResultAction;
 import hudson.tasks.test.TestResult;
 import java.io.IOException;
@@ -248,6 +249,60 @@ class MethodResultTest {
         String contents = reporterOutput.getTextContent();
         r.assertStringContains(contents, "Some Reporter.log() statement");
         r.assertStringContains(contents, "Another Reporter.log() statement");
+    }
+
+    @Test
+    void reporterOutputUsesEachBuildsSettings(JenkinsRule r) throws Exception {
+        PublisherTest.setAllowUnescapedHTML(true);
+        FreeStyleProject p = r.createFreeStyleProject();
+        Publisher publisher = new Publisher();
+        publisher.setReportFilenamePattern("testng.xml");
+        p.getPublishersList().add(publisher);
+        p.getBuildersList().add(new TestBuilder() {
+            @Override
+            public boolean perform(AbstractBuild<?, ?> build, Launcher launcher, BuildListener listener)
+                    throws InterruptedException, IOException {
+                String contents = CommonUtil.getContents(Constants.TESTNG_XML_REPORTER_LOG_OUTPUT)
+                        .replace(
+                                "Some Reporter.log() statement",
+                                "<a id=\"reporter-link\" href=\"/details\">Reporter link</a>");
+                build.getWorkspace().child("testng.xml").write(contents, "UTF-8");
+                return true;
+            }
+        });
+
+        String method = PluginImpl.URL + "/org.example.test/ExampleIntegrationTest/FirstTest";
+        String escaped = p.scheduleBuild2(0).get().getUrl() + method;
+        publisher.setEscapeReporterOutput(false);
+        FreeStyleBuild htmlBuild = p.scheduleBuild2(0).get();
+        String html = htmlBuild.getUrl() + method;
+        JenkinsRule.WebClient client = r.createWebClient();
+        assertReporterLinkEscaped(client.goTo(escaped));
+        HtmlPage page = client.goTo(html);
+        assertEquals("Reporter link", page.getHtmlElementById("reporter-link").getTextContent());
+        assertEquals(
+                2,
+                page.getHtmlElementById("reporter-output")
+                        .getElementsByTagName("br")
+                        .size());
+
+        TestNGTestResultBuildAction action = htmlBuild.getAction(TestNGTestResultBuildAction.class);
+        assertTrue(action.getResult()
+                .getFailedTests()
+                .getFirst()
+                .getReporterOutput()
+                .contains("&lt;a "));
+
+        p._getRuns().purgeCache();
+        assertNotSame(htmlBuild, p.getBuildByNumber(htmlBuild.getNumber()));
+        assertNotNull(client.goTo(html).getElementById("reporter-link"));
+        PublisherTest.setAllowUnescapedHTML(false);
+        assertReporterLinkEscaped(client.goTo(html));
+    }
+
+    private static void assertReporterLinkEscaped(HtmlPage page) {
+        assertNull(page.getElementById("reporter-link"));
+        assertTrue(page.getHtmlElementById("reporter-output").getTextContent().contains("<a id=\"reporter-link\""));
     }
 
     /**

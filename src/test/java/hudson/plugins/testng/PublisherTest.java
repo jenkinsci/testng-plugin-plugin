@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.Map;
 import java.util.TreeMap;
+import jenkins.model.Jenkins;
 import org.jenkinsci.plugins.structs.SymbolLookup;
 import org.jenkinsci.plugins.structs.describable.DescribableModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,6 +120,7 @@ public class PublisherTest {
         before.setReportFilenamePattern("");
         before.setEscapeTestDescp(false);
         before.setEscapeExceptionMsg(false);
+        before.setEscapeReporterOutput(false);
         before.setShowFailedBuilds(true);
         before.setFailureOnFailedTestConfig(false);
         before.setUnstableSkips(0);
@@ -131,18 +133,22 @@ public class PublisherTest {
         /* Even though set to false by earlier calls to setters, setting is ignored */
         assertTrue(before.getEscapeTestDescp()); // SECURITY-2788 - prevent XSS from test description
         assertTrue(before.getEscapeExceptionMsg()); // SECURITY-2788 - prevent XSS from test exception
+        assertTrue(before.getEscapeReporterOutput()); // SECURITY-2788 - prevent XSS from Reporter output
 
-        r.submit(r.createWebClient().getPage(p, "configure").getFormByName("config"));
+        var form = r.createWebClient().getPage(p, "configure").getFormByName("config");
+        assertTrue(form.getInputsByName("_.escapeReporterOutput").isEmpty());
+        r.submit(form);
 
         Publisher after = p.getPublishersList().get(Publisher.class);
 
         assertTrue(after.getEscapeTestDescp()); // SECURITY-2788 - prevent XSS from test description
         assertTrue(after.getEscapeExceptionMsg()); // SECURITY-2788 - prevent XSS from test exception
+        assertTrue(after.getEscapeReporterOutput()); // SECURITY-2788 - prevent XSS from Reporter output
 
         r.assertEqualBeans(
                 before,
                 after,
-                "reportFilenamePattern,escapeTestDescp,escapeExceptionMsg,showFailedBuilds,thresholdMode");
+                "reportFilenamePattern,escapeTestDescp,escapeExceptionMsg,escapeReporterOutput,showFailedBuilds,thresholdMode");
     }
 
     @Issue("JENKINS-27121")
@@ -155,6 +161,7 @@ public class PublisherTest {
         assertEquals("**/testng-results.xml", p.getReportFilenamePattern());
         assertTrue(p.getEscapeExceptionMsg());
         assertTrue(p.getEscapeTestDescp());
+        assertTrue(p.getEscapeReporterOutput());
         assertFalse(p.getShowFailedBuilds());
         assertEquals(args, model.uninstantiate(model.instantiate(args)));
         args.put("reportFilenamePattern", "results.xml");
@@ -178,11 +185,39 @@ public class PublisherTest {
         p.setEscapeExceptionMsg(true);
         assertTrue(p.getEscapeExceptionMsg());
 
+        args.put("escapeReporterOutput", false);
+        assertEquals(args, model.uninstantiate(model.instantiate(args)));
+        assertTrue(p.getEscapeReporterOutput());
+        p.setEscapeReporterOutput(false);
+        assertFalse(p.getEscapeReporterOutput());
+        p.setEscapeReporterOutput(true);
+        assertTrue(p.getEscapeReporterOutput());
+
         assertTrue(p.getEscapeTestDescp());
         p.setEscapeTestDescp(false);
         assertFalse(p.getEscapeTestDescp());
         p.setEscapeTestDescp(true);
         assertTrue(p.getEscapeTestDescp());
+    }
+
+    @Test
+    void reporterOutputRequiresExplicitOptIn() throws Exception {
+        Publisher.setAllowUnescapedHTML(true);
+        try {
+            Publisher publisher = (Publisher) Jenkins.XSTREAM2.fromXML("<hudson.plugins.testng.Publisher/>");
+            assertTrue(publisher.getEscapeReporterOutput());
+
+            FreeStyleProject project = r.createFreeStyleProject();
+            project.getPublishersList().add(publisher);
+            var form = r.createWebClient().getPage(project, "configure").getFormByName("config");
+            var checkbox = form.getInputByName("_.escapeReporterOutput");
+            assertTrue(checkbox.isChecked());
+            checkbox.setChecked(false);
+            r.submit(form);
+            assertFalse(project.getPublishersList().get(Publisher.class).getEscapeReporterOutput());
+        } finally {
+            Publisher.setAllowUnescapedHTML(false);
+        }
     }
 
     @Issue("JENKINS-70892")

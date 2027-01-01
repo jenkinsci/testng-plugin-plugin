@@ -85,11 +85,12 @@ div(id: "report") {
     br()
     img(id: "trend", src: "graph", lazymap: "graphMap", alt: "[Method Execution Trend Chart]")
 
-    if (my.reporterOutput) {
+    def reporterOutput = my.reporterOutputForDisplay
+    if (reporterOutput) {
         div(id: "reporter-output") {
             h3("Reporter Output")
             code(style: "white-space:pre-wrap; margin-left:15px; display:block; border:1px black; background-color:#F0F0F0") {
-                raw("${my.reporterOutput}")
+                raw(reporterOutput)
             }
         }
     }

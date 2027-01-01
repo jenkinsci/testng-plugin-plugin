@@ -67,6 +67,9 @@ Results**. This option allows you to configure the following properties:
     test method's exception messages. Unchecking this allows you to use
     HTML tags to format the exception message e.g. embed links in the
     text. (*enabled by default*)
+-   **Escape Reporter Output?** The method page displays `Reporter.log` entries
+    as text by default. For trusted reports, see [Allow unescaped HTML](#allow-unescaped-html)
+    before changing this option.
 -   **Show Failed Builds?**: If checked, the plug-in includes results
     from failed builds in the trend graph. (Disabled by default).
     -   If this is a maven build, it is better to configure the build
@@ -131,10 +134,16 @@ Some TestNG plugin properties can only be controlled by command line properties 
 #### Allow unescaped HTML
 
 [SECURITY-2788](https://www.jenkins.io/security/advisory/2022-06-30/#SECURITY-2788) notes that test description and test exception messages allow unescaped HTML, leading to a cross-site scripting vulnerability.
-Current releases of the TestNG plugin always escape test description and test exception messages.
-If test description or test exceptions messages must not be escaped and administrators accept the risk of disabling this security safeguard, set the Java property
+The plugin escapes test descriptions, exception messages and Reporter Output by default.
+An administrator who accepts the risk of cross-site scripting can make the escape options available by setting the Java property
 `hudson.plugins.testng.Publisher.allowUnescapedHTML=true`
 from the command line that starts the Jenkins controller.
+
+To render HTML such as links to screenshots in **Reporter Output**, clear **Escape Reporter Output?**
+under **Advanced** or use `testNG(escapeReporterOutput: false)` in a Pipeline.
+Only do this if you trust everyone who can supply or modify the report, including the test code and its inputs.
+Each build records its own choice. Earlier builds stay escaped, and removing the controller property
+forces escaping even for builds that opted in.
 
 ## Release Notes
 
