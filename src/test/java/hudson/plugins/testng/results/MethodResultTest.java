@@ -266,18 +266,23 @@ class MethodResultTest {
                         .replace(
                                 "Some Reporter.log() statement",
                                 "<a id=\"reporter-link\" href=\"/details\">Reporter link</a>");
-                build.getWorkspace().child("testng.xml").write(contents, "UTF-8");
+                var report = build.getWorkspace().child("testng.xml");
+                report.write(contents, "UTF-8");
+                // The publisher ignores reports older than the build, even if the filesystem clock lags.
+                report.touch(build.getTimeInMillis());
                 return true;
             }
         });
 
         String method = PluginImpl.URL + "/org.example.test/ExampleIntegrationTest/FirstTest";
-        String escaped = p.scheduleBuild2(0).get().getUrl() + method;
+        FreeStyleBuild textBuild = p.scheduleBuild2(0).get();
+        r.assertBuildStatus(Result.UNSTABLE, textBuild);
         publisher.setEscapeReporterOutput(false);
         FreeStyleBuild htmlBuild = p.scheduleBuild2(0).get();
+        r.assertBuildStatus(Result.UNSTABLE, htmlBuild);
         String html = htmlBuild.getUrl() + method;
         JenkinsRule.WebClient client = r.createWebClient();
-        assertReporterLinkEscaped(client.goTo(escaped));
+        assertReporterLinkEscaped(client.goTo(textBuild.getUrl() + method));
         HtmlPage page = client.goTo(html);
         assertEquals("Reporter link", page.getHtmlElementById("reporter-link").getTextContent());
         assertEquals(
@@ -295,9 +300,9 @@ class MethodResultTest {
 
         p._getRuns().purgeCache();
         assertNotSame(htmlBuild, p.getBuildByNumber(htmlBuild.getNumber()));
-        assertNotNull(client.goTo(html).getElementById("reporter-link"));
+        assertNotNull(r.createWebClient().goTo(html).getElementById("reporter-link"));
         PublisherTest.setAllowUnescapedHTML(false);
-        assertReporterLinkEscaped(client.goTo(html));
+        assertReporterLinkEscaped(r.createWebClient().goTo(html));
     }
 
     private static void assertReporterLinkEscaped(HtmlPage page) {
