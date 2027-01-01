@@ -82,6 +82,12 @@ Results**. This option allows you to configure the following properties:
     option has no effect
 -   **Mark build as failure on failed configuration?**: Marks the build
     as failed if there are any configuration method failures
+-   **Fail if no TestNG results are published** (disabled by default).
+    Enable this to fail the publishing step when no reports match the current build,
+    saving fails, or the reports contain no readable test methods.
+    Skipped tests count as results. If at least one report supplies test methods,
+    the usual thresholds apply even if another report cannot be parsed.
+    In Pipeline, use `testNG(failOnMissingResults: true)` to make the error catchable.
 -   **Thresholds for marking the build as Unstable/Failed**: User can
     configure a Threshold Mode as number of tests or percentage of tests
     and then configure these values separately as well. This allows for

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import hudson.AbortException;
 import hudson.FilePath;
 import hudson.Launcher;
 import hudson.model.AbstractBuild;
@@ -11,10 +12,13 @@ import hudson.model.BuildListener;
 import hudson.model.Descriptor;
 import hudson.model.FreeStyleProject;
 import hudson.model.Result;
+import hudson.model.Run;
+import hudson.model.TaskListener;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.Calendar;
 import java.util.Map;
 import java.util.TreeMap;
 import org.jenkinsci.plugins.structs.SymbolLookup;
@@ -93,6 +97,7 @@ public class PublisherTest {
     void testBuildAborted() throws Exception {
         Publisher publisher = new Publisher();
         publisher.setReportFilenamePattern("testng.xml");
+        publisher.setFailOnMissingResults(true);
         publisher.setEscapeTestDescp(false);
         publisher.setEscapeExceptionMsg(false);
         publisher.setShowFailedBuilds(false);
@@ -112,6 +117,32 @@ public class PublisherTest {
         assertTrue(str.contains("Build Aborted"));
     }
 
+    @WithoutJenkins
+    @Test
+    void rejectStaleReportsAndFailedCopiesWhenRequired() throws Exception {
+        Publisher publisher = new Publisher();
+        publisher.setFailOnMissingResults(true);
+        Run<?, ?> run = mock(Run.class);
+        FilePath workspace = new FilePath(tmp);
+        FilePath report = workspace.child("testng-results.xml");
+        report.write("<testng-results/>", "UTF-8");
+        Calendar start = Calendar.getInstance();
+        start.setTimeInMillis(report.lastModified() + 60_000);
+        when(run.getTimestamp()).thenReturn(start);
+        Launcher launcher = mock(Launcher.class);
+        var stale = assertThrows(
+                AbortException.class, () -> publisher.perform(run, workspace, launcher, TaskListener.NULL));
+        assertEquals("No matching TestNG reports were produced by this build.", stale.getMessage());
+
+        start.setTimeInMillis(report.lastModified() - 60_000);
+        when(run.getRootDir()).thenReturn(tmp);
+        // A regular file prevents creation of the report directory.
+        workspace.child("testng").write("", "UTF-8");
+        var failedCopy = assertThrows(
+                AbortException.class, () -> publisher.perform(run, workspace, launcher, TaskListener.NULL));
+        assertEquals("Failed to save TestNG XML reports", failedCopy.getMessage());
+    }
+
     @Test
     void testRoundTrip() throws Exception {
         FreeStyleProject p = r.createFreeStyleProject();
@@ -126,6 +157,7 @@ public class PublisherTest {
         before.setFailedSkips(0);
         before.setFailedFails(0);
         before.setThresholdMode(1);
+        before.setFailOnMissingResults(true);
         p.getPublishersList().add(before);
 
         /* Even though set to false by earlier calls to setters, setting is ignored */
@@ -142,7 +174,7 @@ public class PublisherTest {
         r.assertEqualBeans(
                 before,
                 after,
-                "reportFilenamePattern,escapeTestDescp,escapeExceptionMsg,showFailedBuilds,thresholdMode");
+                "reportFilenamePattern,escapeTestDescp,escapeExceptionMsg,showFailedBuilds,thresholdMode,failOnMissingResults");
     }
 
     @Issue("JENKINS-27121")
@@ -156,10 +188,12 @@ public class PublisherTest {
         assertTrue(p.getEscapeExceptionMsg());
         assertTrue(p.getEscapeTestDescp());
         assertFalse(p.getShowFailedBuilds());
+        assertFalse(p.getFailOnMissingResults());
         assertEquals(args, model.uninstantiate(model.instantiate(args)));
         args.put("reportFilenamePattern", "results.xml");
         assertEquals(args, model.uninstantiate(model.instantiate(args)));
         args.put("showFailedBuilds", true);
+        args.put("failOnMissingResults", true);
         assertEquals(args, model.uninstantiate(model.instantiate(args)));
     }
 
