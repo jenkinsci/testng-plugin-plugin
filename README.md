@@ -25,6 +25,9 @@ the JUnit plugin.
 -   In the project/build page you can see a summary of passed/fail tests
     as well as passed/fail configuration methods. It also lists the
     failed test cases with a direct link to view the test failure.
+    For tests with parameters, links include a preview such as `search(en, 42)`
+    to distinguish runs of the same method. The method page shows the full values.
+    Keep sensitive data out of test parameters in published reports.
 
 ![](docs/images/test-summary.png)
 

@@ -2,6 +2,8 @@ package hudson.plugins.testng.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import hudson.plugins.testng.results.MethodResult;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -10,6 +12,23 @@ import org.junit.jupiter.api.Test;
  * @author nullin
  */
 class FormatUtilTest {
+
+    @Test
+    void methodLabelsLeaveNamesAndParametersIntact() {
+        var method = new MethodResult("run", "PASS", null, "1", 0, null, "id", "test", "suite", null);
+        assertEquals("run", FormatUtil.formatMethodName(method));
+        method.setParameters(List.of());
+        assertEquals("run", FormatUtil.formatMethodName(method));
+        String prefix = "a".repeat(119) + "🌐";
+        method.setParameters(List.of(prefix + "more"));
+        assertEquals("run(" + prefix + "…)", FormatUtil.formatMethodName(method));
+        assertEquals(List.of(prefix + "more"), method.getParameters());
+        assertEquals("run", method.getName());
+
+        var config = new MethodResult("setup", "FAIL", null, "1", 0, "true", "id", "test", "suite", null);
+        config.setParameters(List.of("context"));
+        assertEquals("setup", FormatUtil.formatMethodName(config));
+    }
 
     @Test
     void testformatTime() {

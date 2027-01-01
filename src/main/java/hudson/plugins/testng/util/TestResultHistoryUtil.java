@@ -124,10 +124,10 @@ public class TestResultHistoryUtil {
                     htmlStr.append("\">");
                     htmlStr.append(Util.escape(((ClassResult) methodResult.getParent()).getCanonicalName()));
                     htmlStr.append(".")
-                            .append(Util.escape(methodResult.getName()))
+                            .append(Util.escape(FormatUtil.formatMethodName(methodResult)))
                             .append("</a>");
                 } else {
-                    htmlStr.append(Util.escape(methodResult.getName()));
+                    htmlStr.append(Util.escape(FormatUtil.formatMethodName(methodResult)));
                 }
                 htmlStr.append("</LI>");
                 testIndex++;

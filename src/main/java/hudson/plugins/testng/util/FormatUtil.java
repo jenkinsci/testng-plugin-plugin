@@ -1,5 +1,7 @@
 package hudson.plugins.testng.util;
 
+import hudson.plugins.testng.results.MethodResult;
+
 /**
  * These methods are used to format strings in jelly files
  *
@@ -12,7 +14,23 @@ public class FormatUtil {
     private static final long HOUR_IN_SEC = 60 * 60;
     private static final long MIN_IN_SEC = 60;
 
+    private static final int MAX_PARAMETER_PREVIEW = 120;
+
     private FormatUtil() {}
+
+    /** Plain text for report links. The method name and ID used for navigation stay unchanged. */
+    public static String formatMethodName(MethodResult method) {
+        var parameters = method.getParameters();
+        if (method.isConfig() || parameters == null || parameters.isEmpty()) {
+            return method.getName();
+        }
+        // Full values are available on the method page.
+        String preview = String.join(", ", parameters);
+        if (preview.codePointCount(0, preview.length()) > MAX_PARAMETER_PREVIEW) {
+            preview = preview.substring(0, preview.offsetByCodePoints(0, MAX_PARAMETER_PREVIEW)) + "…";
+        }
+        return method.getName() + "(" + preview + ")";
+    }
 
     /**
      * Formats the time into a human readable format

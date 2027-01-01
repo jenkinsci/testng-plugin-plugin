@@ -144,7 +144,9 @@ public class PackageResult extends BaseResult {
         for (MethodResult mr : mrList) {
             sb.append("<tr><td align=\"left\">");
             sb.append("<a href=\"").append(Util.escape(mr.getUpUrl())).append("\">");
-            sb.append(Util.escape(mr.getParent().getName())).append(".").append(Util.escape(mr.getName()));
+            sb.append(Util.escape(mr.getParent().getName()))
+                    .append(".")
+                    .append(Util.escape(FormatUtil.formatMethodName(mr)));
             sb.append("</a>");
             sb.append("</td><td align=\"left\">");
             sb.append(Util.escape(mr.getDescription()));

@@ -48,7 +48,7 @@ for (group in my.testRunMap.values()) {
                         tr() {
                             td(align:"left") {
                                 a(href:"${method.upUrl}") {
-                                    text("${method.name}")
+                                    text(FormatUtil.formatMethodName(method))
                                 }
                                 if (method.groups || method.testInstanceName || method.parameters?.size() > 0) {
                                     div(id:"${method.safeName}_1", style:"display:inline") {
