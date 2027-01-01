@@ -112,7 +112,10 @@ class TestNGProjectActionTest {
                     throws InterruptedException, IOException {
                 // any testng xml will do
                 String contents = CommonUtil.getContents(Constants.TESTNG_XML_EXP_MSG_XML);
-                build.getWorkspace().child("some.xml").write(contents, "UTF-8");
+                var report = build.getWorkspace().child("some.xml");
+                report.write(contents, "UTF-8");
+                // Keep all five reports eligible even if the file system clock lags the build clock.
+                report.touch(build.getTimeInMillis());
                 return true;
             }
         });
@@ -122,6 +125,7 @@ class TestNGProjectActionTest {
         FreeStyleBuild[] builds = new FreeStyleBuild[buildNumber];
         for (int i = 0; i < buildNumber; i++) {
             builds[i] = p.scheduleBuild2(0).get();
+            assertNotNull(builds[i].getAction(TestNGTestResultBuildAction.class), "Missing report for " + builds[i]);
         }
 
         TestNGProjectAction action = p.getAction(TestNGProjectAction.class);

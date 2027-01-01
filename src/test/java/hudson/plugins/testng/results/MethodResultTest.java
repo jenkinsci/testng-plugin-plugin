@@ -14,6 +14,7 @@ import hudson.plugins.testng.Constants;
 import hudson.plugins.testng.PluginImpl;
 import hudson.plugins.testng.Publisher;
 import hudson.plugins.testng.PublisherTest;
+import hudson.plugins.testng.TestNGProjectAction;
 import hudson.tasks.test.AbstractTestResultAction;
 import hudson.tasks.test.TestResult;
 import java.io.IOException;
@@ -231,6 +232,7 @@ class MethodResultTest {
         project.getBuildersList()
                 .add(new CreateFileBuilder(
                         "testng.xml", CommonUtil.getContents(Constants.TESTNG_XML_REPORTER_LOG_OUTPUT)));
+        project.scheduleBuild2(0).get();
         FreeStyleBuild build = project.scheduleBuild2(0).get();
         String method = build.getUrl() + PluginImpl.URL + "/org.example.test/ExampleIntegrationTest/FirstTest/";
 
@@ -239,6 +241,10 @@ class MethodResultTest {
         try (var client = r.createWebClient()) {
             HtmlPage page = client.goTo(method);
             assertNotNull(page.getElementById("reporter-output"));
+            assertTrue(project.getAction(TestNGProjectAction.class).isGraphActive());
+            String projectGraph = project.getUrl() + PluginImpl.URL + "/graph";
+            assertEquals(
+                    200, client.goTo(projectGraph, "image/png").getWebResponse().getStatusCode());
             assertAll(
                     () -> assertElementNotPresent(page, "trend"),
                     () -> client.assertFails(method + "graph", 404),
