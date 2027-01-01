@@ -78,7 +78,7 @@ public class ResultsParser {
     private String currentFullStackTrace;
     private String currentGroupName;
     private String currentSuite;
-    private String currentLine;
+    private final StringBuilder currentLine = new StringBuilder();
     private String exceptionName;
 
     private enum TAGS {
@@ -267,6 +267,12 @@ public class ResultsParser {
                                 // TODO: log ignored tags
                             }
                             break;
+                        case XmlPullParser.TEXT:
+                        case XmlPullParser.ENTITY_REF:
+                            if (currentCDATAParent == TAGS.LINE) {
+                                appendLineText(xmlPullParser.getText());
+                            }
+                            break;
                         case XmlPullParser.CDSECT: // all cdata reading
                             handleCDATA();
                             break;
@@ -300,14 +306,23 @@ public class ResultsParser {
     }
 
     private void startLine() {
+        currentLine.setLength(0);
         if (currentMethod != null && reporterOutputBuilder == null) {
-            reporterOutputBuilder = new StringBuilder("");
+            reporterOutputBuilder = new StringBuilder();
         }
+    }
+
+    private void appendLineText(String text) {
+        // TestNG indents CDATA sections on separate lines. Preserve spaces between inline fragments.
+        if (text == null || (text.contains("\n") && text.isBlank())) {
+            return;
+        }
+        currentLine.append(text);
     }
 
     private void endLine() {
         if (currentMethod != null) {
-            reporterOutputBuilder.append(Util.escape(currentLine)).append("<br/>");
+            reporterOutputBuilder.append(Util.escape(currentLine.toString())).append("<br/>");
         }
     }
 
@@ -388,7 +403,7 @@ public class ResultsParser {
                 currentMethodParamsList.add(xmlPullParser.getText());
                 break;
             case LINE:
-                currentLine = xmlPullParser.getText();
+                currentLine.append(xmlPullParser.getText());
                 break;
             case UNKNOWN:
             // do nothing
