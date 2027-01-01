@@ -38,6 +38,7 @@ public class MethodResult extends BaseResult {
     private String parentTestName;
     // name of the <suite> containing this method
     private String parentSuiteName;
+    private Map<String, String> resultAttributes;
     // groups this test method is part of
     private List<String> groups;
     // parameters passed into this test (if any)
@@ -176,6 +177,18 @@ public class MethodResult extends BaseResult {
     @Exported
     public String getDescription() {
         return description;
+    }
+
+    /** TestNG ITestResult attributes in report order, with null for explicit is-null values. */
+    public Map<String, String> getResultAttributes() {
+        return resultAttributes == null ? Collections.emptyMap() : Collections.unmodifiableMap(resultAttributes);
+    }
+
+    public void addResultAttribute(String name, String value) {
+        if (resultAttributes == null) {
+            resultAttributes = new LinkedHashMap<>();
+        }
+        resultAttributes.put(name, value);
     }
 
     @Exported

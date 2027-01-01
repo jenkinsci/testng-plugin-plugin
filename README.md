@@ -38,6 +38,11 @@ the JUnit plugin.
 
 ![](docs/images/execution-order.png)
 
+-   Method details show the result attributes recorded with
+    `ITestResult.setAttribute` when TestNG's XML reporter has
+    `generateTestResultAttributes=true`. Anyone who can view the report
+    can read these values.
+
 -   Different graphs will show you the pass/failed trend of job's
     previous results.
 

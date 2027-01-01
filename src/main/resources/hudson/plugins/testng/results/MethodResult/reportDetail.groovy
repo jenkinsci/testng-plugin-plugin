@@ -55,6 +55,25 @@ div(id: "report") {
         }
     }
 
+    if (my.resultAttributes) {
+        table(class: "jenkins-table", id: "attributes") {
+            thead {
+                tr {
+                    th("Attribute")
+                    th("Value")
+                }
+            }
+            tbody {
+                my.resultAttributes.each { name, value ->
+                    tr {
+                        td { text(name) }
+                        td { text(value == null ? "(null)" : value) }
+                    }
+                }
+            }
+        }
+    }
+
     if (my.parameters?.size() > 0) {
         table(border: "1px", class: "pane", id: "params", style: "white-space:normal") {
             thead() {
