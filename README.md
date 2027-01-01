@@ -124,6 +124,12 @@ node {
 }
 ```
 
+### TestNG report API
+
+Append `testngreports/api/json?depth=4` to a build URL to include configuration methods such as `@BeforeClass` and `@BeforeMethod`.
+Each class lists these under `configuration-method`, separately from `test-method`.
+Requests with a lower depth omit configuration methods.
+
 ### Properties
 
 Some TestNG plugin properties can only be controlled by command line properties set at Jenkins startup.
