@@ -7,6 +7,7 @@ import hudson.tasks.test.AbstractTestResultAction;
 import hudson.tasks.test.TabulatedResult;
 import hudson.tasks.test.TestResult;
 import java.io.Serializable;
+import java.util.Collection;
 import jenkins.model.Jenkins;
 import org.kohsuke.stapler.StaplerRequest2;
 import org.kohsuke.stapler.StaplerResponse2;
@@ -73,9 +74,12 @@ public abstract class BaseResult extends TabulatedResult implements ModelObject,
 
     @Override
     public Object getDynamic(String token, StaplerRequest2 req, StaplerResponse2 rsp) {
-        for (TestResult result : this.getChildren()) {
-            if (token.equals(result.getName())) {
-                return result;
+        Collection<? extends TestResult> children = this.getChildren();
+        if (children != null) {
+            for (TestResult result : children) {
+                if (token.equals(result.getName())) {
+                    return result;
+                }
             }
         }
         return null;
@@ -127,11 +131,14 @@ public abstract class BaseResult extends TabulatedResult implements ModelObject,
             String childId = id.substring(sepIdx + 1);
             sepIdx = childId.indexOf('/');
 
-            for (TestResult result : this.getChildren()) {
-                if (sepIdx < 0 && childId.equals(result.getSafeName())) {
-                    return result;
-                } else if (sepIdx > 0 && result.getSafeName().equals(childId.substring(0, sepIdx))) {
-                    return result.findCorrespondingResult(childId);
+            Collection<? extends TestResult> children = this.getChildren();
+            if (children != null) {
+                for (TestResult result : children) {
+                    if (sepIdx < 0 && childId.equals(result.getSafeName())) {
+                        return result;
+                    } else if (sepIdx > 0 && result.getSafeName().equals(childId.substring(0, sepIdx))) {
+                        return result.findCorrespondingResult(childId);
+                    }
                 }
             }
         }

@@ -17,6 +17,7 @@ import hudson.plugins.testng.PublisherTest;
 import hudson.tasks.test.AbstractTestResultAction;
 import hudson.tasks.test.TestResult;
 import java.io.IOException;
+import java.util.Collection;
 import org.htmlunit.html.HtmlElement;
 import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.AfterEach;
@@ -496,5 +497,48 @@ class MethodResultTest {
         // method instance name information
         HtmlElement element = page.getHtmlElementById("inst-name");
         r.assertStringContains(element.getTextContent(), "FACTORY_VMFS");
+    }
+
+    @Issue("JENKINS-72205")
+    @Test
+    void testMissingSubpathOnMethodResultDoesNotThrowNpe(JenkinsRule r) throws Exception {
+        FreeStyleProject p = r.createFreeStyleProject();
+        Publisher publisher = new Publisher();
+        publisher.setReportFilenamePattern("testng.xml");
+        p.getPublishersList().add(publisher);
+        p.onCreatedFromScratch();
+
+        p.getBuildersList().add(new TestBuilder() {
+            @Override
+            public boolean perform(AbstractBuild<?, ?> build, Launcher launcher, BuildListener listener)
+                    throws InterruptedException, IOException {
+                String contents = CommonUtil.getContents(Constants.TESTNG_XML_TESTNG);
+                build.getWorkspace().child("testng.xml").write(contents, "UTF-8");
+                return true;
+            }
+        });
+
+        FreeStyleBuild build = p.scheduleBuild2(0).get();
+        String methodUrl = build.getUrl() + PluginImpl.URL + "/test/Test1/includedGroups_1/";
+
+        JenkinsRule.WebClient wc = r.createWebClient();
+        wc.assertFails(methodUrl + "nonexistent", 404);
+        assertEquals(
+                200, wc.goTo(methodUrl + "graph", "image/png").getWebResponse().getStatusCode());
+        assertEquals(200, wc.goTo(methodUrl + "graphMap", null).getWebResponse().getStatusCode());
+
+        BaseResult resultWithNullChildren = new BaseResult("leaf") {
+            @Override
+            public Collection<? extends TestResult> getChildren() {
+                return null;
+            }
+
+            @Override
+            public boolean hasChildren() {
+                return false;
+            }
+        };
+        assertNull(resultWithNullChildren.getDynamic("token", null, null));
+        assertNull(resultWithNullChildren.findCorrespondingResult("leaf/child"));
     }
 }
