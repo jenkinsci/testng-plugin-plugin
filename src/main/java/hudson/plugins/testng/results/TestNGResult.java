@@ -207,17 +207,13 @@ public class TestNGResult extends BaseResult implements Serializable {
             }
         }
 
-        startTime = Long.MAX_VALUE;
-        endTime = 0;
+        TimeRange times = new TimeRange();
         for (PackageResult pkgResult : packageMap.values()) {
             pkgResult.tally();
-            if (this.startTime > pkgResult.getStartTime()) {
-                startTime = pkgResult.getStartTime(); // cf. ClassResult#tally()
-            }
-            if (this.endTime < pkgResult.getEndTime()) {
-                endTime = pkgResult.getEndTime();
-            }
+            times.include(pkgResult.getStartTime(), pkgResult.getEndTime());
         }
+        startTime = times.start;
+        endTime = times.end;
     }
 
     @Exported(visibility = 999)

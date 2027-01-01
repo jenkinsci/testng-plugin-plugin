@@ -22,6 +22,26 @@ import org.kohsuke.stapler.export.ExportedBean;
 @ExportedBean
 public abstract class BaseResult extends TabulatedResult implements ModelObject, Serializable {
 
+    // ResultsParser uses -1 when a method has no usable start timestamp.
+    static final long UNKNOWN_START = -1L;
+
+    static final class TimeRange {
+        long start = UNKNOWN_START;
+        long end = UNKNOWN_START;
+
+        void include(long from, long to) {
+            if (from == UNKNOWN_START) {
+                return;
+            }
+            if (start == UNKNOWN_START) {
+                start = from;
+                end = from;
+            }
+            start = Math.min(start, from);
+            end = Math.max(end, to);
+        }
+    }
+
     // owner of this build
     protected Run<?, ?> run;
     // name of this result

@@ -166,53 +166,31 @@ public class PackageResult extends BaseResult {
         fail = 0;
         skip = 0;
         pass = 0;
-        List<long[]> timeSeries = new ArrayList<long[]>(classList.size());
+        List<ClassResult> byStart = new ArrayList<>(classList.size());
         for (ClassResult _c : classList) {
             _c.setParent(this);
             _c.tally();
             fail += _c.getFailCount();
             skip += _c.getSkipCount();
             pass += _c.getPassCount();
-            timeSeries.add(new long[] {_c.getStartTime(), _c.getEndTime() - _c.getStartTime()});
+            if (_c.getStartTime() != UNKNOWN_START) {
+                byStart.add(_c);
+            }
         }
 
-        Collections.sort(timeSeries, new Comparator<long[]>() {
-            public int compare(long[] ts1, long[] ts2) {
-                return ts1[0] < ts2[0] ? -1 : (ts1[0] > ts2[0] ? 1 : 0);
-            }
-        });
-
-        timeSeries.add(new long[] {System.currentTimeMillis(), 0}); // to help with following algorithm
-        startTime = timeSeries.get(0)[0]; // start time for all classes within this package
+        // Use the report's timestamps only. An agent's clock can be ahead of the controller's.
+        byStart.sort(Comparator.comparingLong(ClassResult::getStartTime));
+        startTime = byStart.isEmpty() ? UNKNOWN_START : byStart.get(0).getStartTime();
         duration = 0;
-        int activeTS = 0;
-        int nextTS = 1;
-        do {
-            long[] ts1 = timeSeries.get(activeTS);
-            long[] ts2 = timeSeries.get(nextTS);
-
-            long s1 = ts1[0];
-            long e1 = ts1[0] + ts1[1];
-
-            long s2 = ts2[0];
-            long e2 = ts2[0] + ts2[1];
-
-            if (s1 <= s2 && e1 >= e2) {
-                // ts2 series is completely contained in ts1, so nothing to do
-                nextTS++;
-                continue;
+        long coveredUntil = startTime;
+        for (ClassResult result : byStart) {
+            // Count only the part of this interval not covered by an earlier class.
+            long from = Math.max(coveredUntil, result.getStartTime());
+            if (result.getEndTime() > from) {
+                duration += result.getEndTime() - from;
+                coveredUntil = result.getEndTime();
             }
-
-            if (e1 <= s2) {
-                // no overlap (disjoint time series)
-                duration += ts1[1];
-            } else {
-                // overlap
-                duration += s2 - s1;
-            }
-            activeTS = nextTS;
-            nextTS++;
-        } while (nextTS < timeSeries.size()); // we never process the last entry in the array
+        }
     }
 
     /**
