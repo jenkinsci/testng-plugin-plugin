@@ -87,6 +87,7 @@ public class ResultsParser {
         TEST,
         CLASS,
         TEST_METHOD,
+        ATTRIBUTES,
         PARAMS,
         PARAM,
         VALUE,
@@ -209,6 +210,11 @@ public class ResultsParser {
                                     startLine();
                                     currentCDATAParent = TAGS.LINE;
                                     break;
+                                case ATTRIBUTES:
+                                    if (currentMethod != null) {
+                                        readMethodAttributes();
+                                    }
+                                    break;
                                 case PARAMS:
                                     startMethodParameters();
                                     currentCDATAParent = TAGS.PARAMS;
@@ -322,6 +328,45 @@ public class ResultsParser {
             currentMethod.setReporterOutput(reporterOutputBuilder.toString());
         }
         reporterOutputBuilder = null;
+    }
+
+    private void readMethodAttributes() throws XmlPullParserException, IOException {
+        int depth = xmlPullParser.getDepth();
+        while (xmlPullParser.next() != XmlPullParser.END_DOCUMENT) {
+            if (xmlPullParser.getEventType() == XmlPullParser.END_TAG && xmlPullParser.getDepth() == depth) {
+                return;
+            }
+            if (xmlPullParser.getEventType() == XmlPullParser.START_TAG
+                    && xmlPullParser.getDepth() == depth + 1
+                    && "attribute".equals(xmlPullParser.getName())) {
+                String name = get("name");
+                if (name != null) {
+                    boolean isNull = Boolean.parseBoolean(get("is-null"));
+                    currentMethod.addResultAttribute(name, isNull ? null : readAttributeValue());
+                }
+            }
+        }
+    }
+
+    private String readAttributeValue() throws XmlPullParserException, IOException {
+        int depth = xmlPullParser.getDepth();
+        StringBuilder value = new StringBuilder();
+        int event;
+        while ((event = xmlPullParser.nextToken()) != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.END_TAG && xmlPullParser.getDepth() == depth) {
+                break;
+            }
+            if (event == XmlPullParser.CDSECT || event == XmlPullParser.ENTITY_REF) {
+                value.append(xmlPullParser.getText());
+            } else if (event == XmlPullParser.TEXT) {
+                // Ignore XMLReporter's indentation around CDATA, keeping spaces inside the value.
+                String text = xmlPullParser.getText();
+                if (!text.contains("\n") || !text.isBlank()) {
+                    value.append(text);
+                }
+            }
+        }
+        return value.toString();
     }
 
     private void startGroupMethod(String className, String methodName) {
