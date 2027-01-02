@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.text.DecimalFormat;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.axis.CategoryAxis;
@@ -144,7 +145,14 @@ public class GraphHelper {
             final CategoryDataset dataset,
             final Map<NumberOnlyBuildLabel, String> statusMap,
             final String methodUrl) {
+        return createMethodChart(dataset, label -> new MethodExecution(statusMap.get(label), methodUrl));
+    }
 
+    /** The method's URL suffix can differ between builds when DataProvider rows move. */
+    public record MethodExecution(String status, String methodUrl) {}
+
+    public static JFreeChart createMethodChart(
+            CategoryDataset dataset, Function<NumberOnlyBuildLabel, MethodExecution> executionFor) {
         final JFreeChart chart = ChartFactory.createBarChart(
                 null, // chart title
                 null, // unused
@@ -199,7 +207,7 @@ public class GraphHelper {
              */
             public Paint getItemPaint(final int row, final int column) {
                 NumberOnlyBuildLabel label = (NumberOnlyBuildLabel) dataset.getColumnKey(column);
-                Paint paint = statusPaintMap.get(statusMap.get(label));
+                Paint paint = statusPaintMap.get(executionFor.apply(label).status());
                 // when the status of test method is unknown, use gray color
                 return paint == null ? Color.gray : paint;
             }
@@ -208,7 +216,7 @@ public class GraphHelper {
         br.setBaseToolTipGenerator(new CategoryToolTipGenerator() {
             public String generateToolTip(CategoryDataset dataset, int row, int column) {
                 NumberOnlyBuildLabel label = (NumberOnlyBuildLabel) dataset.getColumnKey(column);
-                if ("UNKNOWN".equals(statusMap.get(label))) {
+                if ("UNKNOWN".equals(executionFor.apply(label).status())) {
                     return "unknown";
                 }
                 // values are in seconds
@@ -221,11 +229,11 @@ public class GraphHelper {
         br.setBaseItemURLGenerator(new CategoryURLGenerator() {
             public String generateURL(CategoryDataset dataset, int series, int category) {
                 NumberOnlyBuildLabel label = (NumberOnlyBuildLabel) dataset.getColumnKey(category);
-                if ("UNKNOWN".equals(statusMap.get(label))) {
-                    // no link when method result doesn't exist
+                MethodExecution execution = executionFor.apply(label);
+                if ("UNKNOWN".equals(execution.status()) || execution.methodUrl() == null) {
                     return null;
                 }
-                return getUpUrl(label.getRun()) + label.getRun().getNumber() + methodUrl;
+                return getUpUrl(label.getRun()) + label.getRun().getNumber() + execution.methodUrl();
             }
         });
 

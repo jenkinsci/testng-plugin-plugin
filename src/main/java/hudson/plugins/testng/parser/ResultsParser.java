@@ -67,6 +67,7 @@ public class ResultsParser {
     private List<ClassResult> currentClassList;
     private List<MethodResult> currentMethodList;
     private List<String> currentMethodParamsList;
+    private List<String> currentArguments;
     private TestNGTestResult currentTest;
     private ClassResult currentClass;
     private String currentTestRunId;
@@ -201,6 +202,7 @@ public class ResultsParser {
                                             get("duration-ms"),
                                             get("started-at"),
                                             get("is-config"));
+                                    currentMethod.setSignature(get("signature"));
                                     break;
                                 case REPORTER_OUTPUT:
                                     startReporterOutput();
@@ -212,6 +214,11 @@ public class ResultsParser {
                                 case PARAMS:
                                     startMethodParameters();
                                     currentCDATAParent = TAGS.PARAMS;
+                                    break;
+                                case VALUE:
+                                    if (currentArguments != null) {
+                                        currentArguments.add(readParameterValue());
+                                    }
                                     break;
                                 case EXCEPTION:
                                     startException(get("class"));
@@ -375,11 +382,47 @@ public class ResultsParser {
 
     private void startMethodParameters() {
         currentMethodParamsList = new ArrayList<String>();
+        currentArguments = new ArrayList<>();
+    }
+
+    private String readParameterValue() throws XmlPullParserException, IOException {
+        boolean isNull = Boolean.parseBoolean(get("is-null"));
+        int depth = xmlPullParser.getDepth();
+        StringBuilder value = new StringBuilder();
+        boolean hasCdata = false;
+        int leadingIndent = 0;
+        int trailingIndent = 0;
+        int token;
+        while ((token = xmlPullParser.nextToken()) != XmlPullParser.END_TAG || xmlPullParser.getDepth() != depth) {
+            if (token != XmlPullParser.CDSECT && token != XmlPullParser.TEXT && token != XmlPullParser.ENTITY_REF) {
+                continue;
+            }
+            String text = xmlPullParser.getText();
+            if (token == XmlPullParser.CDSECT) {
+                currentMethodParamsList.add(text);
+                hasCdata = true;
+            }
+            boolean indent = token == XmlPullParser.TEXT && text.contains("\n") && xmlPullParser.isWhitespace();
+            if (indent && value.isEmpty() && !hasCdata) {
+                leadingIndent = text.length();
+            }
+            trailingIndent = indent ? text.length() : 0;
+            value.append(text);
+        }
+        if (isNull) {
+            return null;
+        }
+        // Older TestNG versions put CDATA on its own indented line. Whitespace within the argument is significant.
+        if (hasCdata && leadingIndent > 0 && trailingIndent > 0) {
+            return value.substring(leadingIndent, value.length() - trailingIndent);
+        }
+        return value.toString();
     }
 
     private void finishMethodParameters() {
-        currentMethod.setParameters(currentMethodParamsList);
+        currentMethod.setParameters(currentMethodParamsList, currentArguments);
         currentMethodParamsList = null;
+        currentArguments = null;
     }
 
     private void handleCDATA() {
