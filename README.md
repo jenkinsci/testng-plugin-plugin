@@ -128,6 +128,14 @@ node {
 
 Some TestNG plugin properties can only be controlled by command line properties set at Jenkins startup.
 
+#### Method execution trend chart
+
+By default, each test method page shows a chart of execution times across builds.
+On jobs with many builds, generating the chart can require loading a large number of TestNG reports.
+To disable these charts for all jobs, start the Jenkins controller with
+`-Dhudson.plugins.testng.results.MethodResult.disableTrendChart=true`.
+Method details and the project trend graph remain available.
+
 #### Allow unescaped HTML
 
 [SECURITY-2788](https://www.jenkins.io/security/advisory/2022-06-30/#SECURITY-2788) notes that test description and test exception messages allow unescaped HTML, leading to a cross-site scripting vulnerability.

@@ -14,6 +14,7 @@ import hudson.plugins.testng.Constants;
 import hudson.plugins.testng.PluginImpl;
 import hudson.plugins.testng.Publisher;
 import hudson.plugins.testng.PublisherTest;
+import hudson.plugins.testng.TestNGProjectAction;
 import hudson.tasks.test.AbstractTestResultAction;
 import hudson.tasks.test.TestResult;
 import java.io.IOException;
@@ -23,6 +24,7 @@ import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.CreateFileBuilder;
 import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.TestBuilder;
@@ -218,6 +220,42 @@ class MethodResultTest {
 
         HtmlElement exp = page.getHtmlElementById("exp-msg");
         assertEquals(4, exp.getElementsByTagName("br").size());
+    }
+
+    @Issue("JENKINS-76069")
+    @Test
+    void disableMethodTrendChart(JenkinsRule r) throws Exception {
+        FreeStyleProject project = r.createFreeStyleProject();
+        Publisher publisher = new Publisher();
+        publisher.setReportFilenamePattern("testng.xml");
+        project.getPublishersList().add(publisher);
+        project.getBuildersList()
+                .add(new CreateFileBuilder(
+                        "testng.xml", CommonUtil.getContents(Constants.TESTNG_XML_REPORTER_LOG_OUTPUT)));
+        project.scheduleBuild2(0).get();
+        FreeStyleBuild build = project.scheduleBuild2(0).get();
+        String method = build.getUrl() + PluginImpl.URL + "/org.example.test/ExampleIntegrationTest/FirstTest/";
+
+        String property = "hudson.plugins.testng.results.MethodResult.disableTrendChart";
+        String previous = System.setProperty(property, "true");
+        try (var client = r.createWebClient()) {
+            HtmlPage page = client.goTo(method);
+            assertNotNull(page.getElementById("reporter-output"));
+            assertTrue(project.getAction(TestNGProjectAction.class).isGraphActive());
+            String projectGraph = project.getUrl() + PluginImpl.URL + "/graph";
+            assertEquals(
+                    200, client.goTo(projectGraph, "image/png").getWebResponse().getStatusCode());
+            assertAll(
+                    () -> assertElementNotPresent(page, "trend"),
+                    () -> client.assertFails(method + "graph", 404),
+                    () -> client.assertFails(method + "graphMap", 404));
+        } finally {
+            if (previous == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, previous);
+            }
+        }
     }
 
     @Test

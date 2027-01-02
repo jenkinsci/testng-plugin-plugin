@@ -81,9 +81,11 @@ div(id: "report") {
         }
     }
 
-    br()
-    br()
-    img(id: "trend", src: "graph", lazymap: "graphMap", alt: "[Method Execution Trend Chart]")
+    if (my.trendChartEnabled) {
+        br()
+        br()
+        img(id: "trend", src: "graph", lazymap: "graphMap", alt: "[Method Execution Trend Chart]")
+    }
 
     if (my.reporterOutput) {
         div(id: "reporter-output") {
