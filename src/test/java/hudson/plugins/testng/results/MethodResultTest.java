@@ -348,17 +348,19 @@ class MethodResultTest {
                   <params><param index="0">%s</param><param index="1">%s</param></params>
                 </test-method>
                 """;
-        String red = "<value><![CDATA[red]]></value>";
+        String red = "<value>red</value>";
+        String indentedRed = "<value>\n  <![CDATA[red]]>\n</value>";
         String nil = "<value is-null=\"true\"/>";
         String nullFirst = row.formatted(500, nil, red);
         String firstInvocation = row.formatted(750, red, nil);
 
-        // The second check(red, null) moves from check_2 to check_1, then disappears.
+        // The second check(red, null) moves from check_2 to check_1, then blue takes its place.
         FreeStyleBuild first = buildWithReport(
-                r, project, report.formatted(nullFirst + firstInvocation + row.formatted(1250, red, nil)));
+                r, project, report.formatted(nullFirst + firstInvocation + row.formatted(1250, indentedRed, nil)));
         FreeStyleBuild second = buildWithReport(
                 r, project, report.formatted(firstInvocation + row.formatted(2500, red, nil) + nullFirst));
-        buildWithReport(r, project, report.formatted(firstInvocation + nullFirst));
+        String replacement = row.formatted(3000, "<value>blue</value>", nil);
+        buildWithReport(r, project, report.formatted(firstInvocation + replacement + nullFirst));
 
         String method = PluginImpl.URL + "/No%20Package/Colors/check";
         try (var client = r.createWebClient()) {
